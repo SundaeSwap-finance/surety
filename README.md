@@ -60,10 +60,6 @@ Use `text()` for text content, `input()` for a value and `button()` for `{ enabl
 - Use `calls: []` to forbid engine calls. Omit `calls` and leave the engine unused in `expect` to allow any calls. If you supply both an explicit list and engine calls in `expect`, both must match the page.
 - Use synchronous functions. A rule or expectation may return a boolean for a custom check, such as `expect: ({ before, after }) => after.message.length <= before.message.length`.
 
-### Migrating contracts
-
-Replace `defineElements` and `ComponentContract` with `defineScreen`. Move `when: "opened"` and `when: "always"` into `onOpen` and `always`. Rename `typed` generators to `generate`, `clicked` and `typed` triggers to `click` and `type`, and `then` to `expect`. Use `screen` for displayed values and `logs` for `console.log` output. Read button availability through `.enabled`. Run `surety check` to refresh the generated protocol.
-
 ## Interpreting a pass
 
 Lean checks the properties stated in each spec. Surety replays the implementation declarations with `leanchecker`, audits their axioms, and checks that each exported function is the one supplied to `verified`. People still need to review the properties and assumptions.
