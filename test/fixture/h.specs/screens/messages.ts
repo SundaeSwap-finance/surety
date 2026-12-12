@@ -10,7 +10,7 @@ export const contract = defineScreen({
   onOpen: { count: "0", message: "", submit: { enabled: false } },
 
   always: {
-    "Printing requires a message": ({ screen }) => ({
+    "Submit is enabled when the message is nonempty": ({ screen }) => ({
       submit: { enabled: screen.message !== "" },
     }),
   },
@@ -24,7 +24,7 @@ export const contract = defineScreen({
         logs: [],
       }),
     },
-    "Printing advances the count and clears the message": {
+    "Submitting a message updates the count, logs the message and clears the input": {
       given: ({ before }) => before.message !== "",
       when: { click: "submit" },
       expect: ({ before, engine }) => {

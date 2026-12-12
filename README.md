@@ -10,7 +10,7 @@ Keep project paths under the directory containing the config. Use ordinary files
 
 ## Screen contracts
 
-Put one `.ts` or `.tsx` file per screen directly in `screens.specs`. Each exports a `contract` and the filename identifies it in the report. No registry is needed. A [printer](test/fixture/h.specs/screens/printer.ts) at `/` and a [status screen](test/fixture/h.specs/screens/status.ts) at `/status.html` can share one build.
+Put one `.ts` or `.tsx` file per screen directly in `screens.specs`. Each exports a `contract` and the filename identifies it in the report. No registry is needed. A [message form](test/fixture/h.specs/screens/messages.ts) at `/` and a [status screen](test/fixture/h.specs/screens/status.ts) at `/status.html` can share one build.
 
 Set `page` to the path to open, defaulting to `/`. Multiple files can target the same page. Each starts fresh and gets its own `screens.runs` sessions. Put controls in the same contract when their interactions matter. Surety validates all contracts before building and runs all screen checks once their shared prerequisites pass. Any failure makes the command fail.
 
@@ -26,7 +26,7 @@ export const contract = defineScreen({
   },
   onOpen: { count: "0", message: "" },
   always: {
-    "Printing requires a message": ({ screen }) => ({
+    "Submit is enabled when the message is nonempty": ({ screen }) => ({
       submit: { enabled: screen.message !== "" },
     }),
   },
@@ -35,7 +35,7 @@ export const contract = defineScreen({
       when: { type: "message" },
       expect: ({ value }) => ({ screen: { message: value }, calls: [], logs: [] }),
     },
-    "Printing advances the count and clears the message": {
+    "Submitting a message updates the count and clears the input": {
       given: ({ before }) => before.message !== "",
       when: { click: "submit" },
       expect: ({ before, engine }) => ({
@@ -62,7 +62,7 @@ Use `text()` for text content, `input()` for a value and `button()` for `{ enabl
 
 ### Migrating contracts
 
-Replace `defineElements` and `ComponentContract` with `defineScreen`. Move `when: "opened"` and `when: "always"` into `onOpen` and `always`. Rename `typed` generators to `generate`, `clicked` and `typed` triggers to `click` and `type`, `then` to `expect`, and `printed` to `logs`. Read button availability through `.enabled`. Run `surety check` to refresh the generated protocol.
+Replace `defineElements` and `ComponentContract` with `defineScreen`. Move `when: "opened"` and `when: "always"` into `onOpen` and `always`. Rename `typed` generators to `generate`, `clicked` and `typed` triggers to `click` and `type`, and `then` to `expect`. Use `screen` for displayed values and `logs` for `console.log` output. Read button availability through `.enabled`. Run `surety check` to refresh the generated protocol.
 
 ## Interpreting a pass
 

@@ -17,7 +17,7 @@ const check = async ({ spec, contract, impl, site, append }: Changes = {}) => {
   await cp(join(fixture, "h.surety.toml"), join(project, "h.surety.toml"));
   await cp(join(fixture, "h.specs"), join(project, "h.specs"), { recursive: true });
   if (spec) await cp(join(liars, "spec", spec), join(project, "h.specs", "logic", "Counter.lean"));
-  if (contract) await cp(join(liars, "contract", contract), join(project, "h.specs", "screens", "printer.ts"));
+  if (contract) await cp(join(liars, "contract", contract), join(project, "h.specs", "screens", "messages.ts"));
   if (impl !== null)
     await cp(
       impl ? join(liars, "impl", impl) : join(fixture, "impl", "logic", "Counter.lean"),
@@ -43,7 +43,7 @@ test(
     const { passed, output, project } = await check();
     expect(passed, output).toBe(true);
     expect(output.match(/PASS  site build/g)).toHaveLength(1);
-    expect(output).toContain("PASS  printer screen");
+    expect(output).toContain("PASS  messages screen");
     expect(output).toContain("PASS  status screen");
     const types = Bun.spawn(
       [
@@ -61,7 +61,7 @@ test(
         "--types",
         "bun",
         "src/assets.d.ts",
-        join(project, "h.specs", "screens", "printer.ts"),
+        join(project, "h.specs", "screens", "messages.ts"),
         join(project, "h.specs", "screens", "status.ts"),
         join(project, "site", "main.ts"),
       ],
@@ -106,7 +106,7 @@ test(
   async () => {
     const { passed, output } = await check({ contract: "names-a-missing-element.ts" });
     expect(passed).toBe(false);
-    expect(output).toContain("FAIL  printer contract");
+    expect(output).toContain("FAIL  messages contract");
     expect(output).toContain("PASS  status contract");
     expect(output).toContain("SKIP  site build");
   },
@@ -118,8 +118,8 @@ test(
   async () => {
     const { passed, output } = await check({ contract: "never-exercised.ts" });
     expect(passed).toBe(false);
-    expect(output).toContain("FAIL  printer screen");
-    expect(output).toContain("an impossible count prints nothing");
+    expect(output).toContain("FAIL  messages screen");
+    expect(output).toContain("An invalid count leaves the console log empty");
     expect(output).toContain("PASS  status screen");
   },
   timeout,
@@ -154,7 +154,7 @@ test.each([
 test.each([
   "counts-itself.ts",
   "never-advances.ts",
-  "prints-twice.ts",
+  "logs-twice.ts",
   "edits-the-message.ts",
   "keeps-the-message.ts",
   "runs-its-own-wasm.ts",
@@ -163,7 +163,7 @@ test.each([
   async (site) => {
     const { passed, output } = await check({ site });
     expect(passed).toBe(false);
-    expect(output).toContain("FAIL  printer screen");
+    expect(output).toContain("FAIL  messages screen");
   },
   timeout,
 );

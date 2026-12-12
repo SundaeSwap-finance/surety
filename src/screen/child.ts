@@ -107,7 +107,6 @@ const read = (known: FoundElement): Snapshot[string] => {
 
 const readSnapshot = (): Snapshot => Object.fromEntries(Object.entries(setup.elements).map(([name, known]) => [name, read(known)]));
 
-/** A `console.log` with one argument prints that value. With several, it prints the list of them. */
 const collectConsole = () => {
   for (const { type: level, message } of page!.virtualConsolePrinter.read()) {
     if (String(level) === "log") logs.push(message.length === 1 ? message[0] : message);

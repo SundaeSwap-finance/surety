@@ -8,7 +8,7 @@ export const contract = defineScreen({
     }),
   },
   intents: {
-    "an impossible count prints nothing": {
+    "An invalid count leaves the console log empty": {
       given: ({ before }) => before.count === "not a number",
       when: { click: "submit" },
       expect: { logs: [] },

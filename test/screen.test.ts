@@ -64,7 +64,7 @@ test.each([
   "intents: { save: { when: { click: 'save', type: 'save' }, expect: { logs: [] } } }",
   "intents: { save: { when: { type: 'save' }, expect: { logs: [] } } }",
   onClick("{}"),
-  onClick("{ printed: [] }"),
+  onClick("{ log: [] }"),
   onClick("async () => false"),
   onClick("() => ({ screen: { missing: 'value' } })"),
 ])("rejects invalid screen rules %s", async (rules) => {
