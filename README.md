@@ -1,10 +1,55 @@
 # Surety
 
-Surety checks Lean implementations against human-written specs, generates TypeScript bindings and WebAssembly, and tests a built static site against screen contracts.
+Define a one-screen site's behavior in **two short files**. You describe the logic in Lean and the user interactions in TypeScript. A coding agent builds the site, and Surety checks its work against both contracts.
 
-## Running a check
+## A simple counter
 
-Run `surety init` in a project to install the rules and starter configuration. Edit `h.surety.toml`, add specs, then run `surety check`. To select another project, use `surety check --config path/to/h.surety.toml`.
+Run `surety init` in an empty project. Keep the default settings and add these two files.
+
+### `h.specs/logic/Counter.lean`
+
+Each increment adds one. At the `UInt64` limit, the count wraps to zero.
+
+```lean
+structure Counter.Spec where
+  next : (count : UInt64) → UInt64
+  next_adds_one : ∀ count, next count = count + 1
+```
+
+### `h.specs/screens/counter.ts`
+
+The counter starts at zero. Each click on **Increase** calls the counter logic and displays the result.
+
+```ts
+import { button, defineScreen, text } from "../../generated/screen-protocol";
+
+export const contract = defineScreen({
+  elements: { count: text(), increase: button() },
+  onOpen: { count: "0" },
+  always: { "Increase stays enabled": { increase: { enabled: true } } },
+  intents: {
+    "Clicking Increase shows the next count": {
+      when: { click: "increase" },
+      expect: ({ before, engine }) => {
+        const next = engine.counter_next({ count: BigInt(before.count) });
+        return { screen: { count: String(next) } };
+      },
+    },
+  },
+});
+```
+
+### Hand it to your coding agent
+
+> Implement the counter and its site from the contracts in `h.specs`. Run `surety check` and fix any failures in the implementation.
+
+Lean verifies the counter logic for every input. Surety generates TypeScript bindings and WebAssembly, builds the site, and tests it in sampled sessions.
+
+The call to `engine.counter_next` in `expect` tells Surety to check that the page calls the function exactly once with the previous count and displays its result. During screen tests, Surety substitutes different return values to catch pages that just add one in JavaScript.
+
+## Project settings
+
+`surety init` installs the agent rules and a [starter configuration](src/init/starter.toml). Edit `h.surety.toml` to change paths or the build command. To check another project, use `surety check --config path/to/h.surety.toml`.
 
 Keep project paths under the directory containing the config. Use ordinary files and directories without symlinks. Use a dedicated generated directory and keep specs under an `h.` directory. Omit both `[screens]` and `[site]` for logic-only projects. An enabled spec directory must contain at least one spec.
 
@@ -14,48 +59,12 @@ Put one `.ts` or `.tsx` file per screen directly in `screens.specs`. Each export
 
 Set `page` to the path to open, defaulting to `/`. Multiple files can target the same page. Each starts fresh and gets its own `screens.runs` sessions. Put controls in the same contract when their interactions matter. Surety validates all contracts before building and runs all screen checks once their shared prerequisites pass. Any failure makes the command fail.
 
-```ts
-import { button, defineScreen, input, text } from "../../generated/screen-protocol";
-
-export const contract = defineScreen({
-  page: "/",
-  elements: {
-    count: text(),
-    message: input(),
-    submit: button(),
-  },
-  onOpen: { count: "0", message: "" },
-  always: {
-    "Submit is enabled when the message is nonempty": ({ screen }) => ({
-      submit: { enabled: screen.message !== "" },
-    }),
-  },
-  intents: {
-    "Typing preserves the message": {
-      when: { type: "message" },
-      expect: ({ value }) => ({ screen: { message: value }, calls: [], logs: [] }),
-    },
-    "Submitting a message updates the count and clears the input": {
-      given: ({ before }) => before.message !== "",
-      when: { click: "submit" },
-      expect: ({ before, engine }) => ({
-        screen: {
-          count: String(engine.counter_next({ count: BigInt(before.count) })),
-          message: "",
-        },
-      }),
-    },
-  },
-});
-```
-
-Calling `engine.counter_next` inside `expect` supplies the expected count and requires the page to call that function exactly once with the previous count. If you call the engine several times, Surety checks the entire sequence in order, including repeated calls. Each matching intent checks the same action independently. Calls inside `given`, `onOpen` and `always` only compute values.
-
 Use `text()` for text content, `input()` for a value and `button()` for `{ enabled: boolean }`. Each element name matches a unique `data-testid` unless overridden with `testId`. To narrow the generated input values, use `input({ generate: ({ string }) => string({ maxLength: 20 }) })`.
 
 - `onOpen` checks the initial screen. Each named `always` rule checks it again on load and after each action. Both accept partial screen values or a function of `{ screen, engine, calls, logs }`.
 - Each intent describes a `when` action and an optional `given` condition on `{ before, engine }`. An intent that never applies fails the check.
 - `expect` accepts an outcome or a function of `{ before, after, engine, calls, logs }`. Typing also supplies `value`. Surety infers the engine functions from the generated logic bindings.
+- If you call the engine several times in `expect`, Surety checks the entire sequence in order, including repeated calls. Each matching intent checks the same action independently. Calls inside `given`, `onOpen` and `always` only compute values.
 - A supplied `screen` checks only the named elements. Supplied `calls` and `logs` arrays must match exactly, in order. Each call has `name`, `args` and `result`. Each log holds the value passed to `console.log`, or an array for multiple arguments.
 - Use `calls: []` to forbid engine calls. Omit `calls` and leave the engine unused in `expect` to allow any calls. If you supply both an explicit list and engine calls in `expect`, both must match the page.
 - Use synchronous functions. A rule or expectation may return a boolean for a custom check, such as `expect: ({ before, after }) => after.message.length <= before.message.length`.
