@@ -1,0 +1,195 @@
+import { afterEach, beforeAll, expect, test } from "bun:test";
+import { cp } from "node:fs/promises";
+import { bundleScreen, cleanProjects, temporaryProject } from "./project";
+import { join } from "node:path";
+
+const fixture = join(import.meta.dir, "fixture");
+const liars = join(import.meta.dir, "liars");
+const cli = join(import.meta.dir, "..", "src", "cli.ts");
+
+afterEach(cleanProjects);
+
+beforeAll(bundleScreen);
+
+type Changes = { spec?: string; contract?: string; impl?: string | null; site?: string; append?: string };
+const check = async ({ spec, contract, impl, site, append }: Changes = {}) => {
+  const project = await temporaryProject();
+  await cp(join(fixture, "h.surety.toml"), join(project, "h.surety.toml"));
+  await cp(join(fixture, "h.specs"), join(project, "h.specs"), { recursive: true });
+  if (spec) await cp(join(liars, "spec", spec), join(project, "h.specs", "logic", "Counter.lean"));
+  if (contract) await cp(join(liars, "contract", contract), join(project, "h.specs", "screens", "printer.ts"));
+  if (impl !== null)
+    await cp(
+      impl ? join(liars, "impl", impl) : join(fixture, "impl", "logic", "Counter.lean"),
+      join(project, "impl", "logic", "Counter.lean"),
+    );
+  if (append) {
+    const implementation = Bun.file(join(project, "impl", "logic", "Counter.lean"));
+    await Bun.write(implementation, (await implementation.text()) + "\n" + append);
+  }
+  await cp(join(fixture, "site"), join(project, "site"), { recursive: true });
+  if (site) await cp(join(liars, "site", site), join(project, "site", "main.ts"));
+
+  const run = Bun.spawn(["bun", cli, "check"], { cwd: project, stdout: "pipe", stderr: "pipe" });
+  const [code, stdout, stderr] = await Promise.all([run.exited, new Response(run.stdout).text(), new Response(run.stderr).text()]);
+  return { passed: code === 0, output: stdout + stderr, project };
+};
+
+const timeout = 120_000;
+
+test(
+  "one build checks contracts on separate pages and emits typed bindings",
+  async () => {
+    const { passed, output, project } = await check();
+    expect(passed, output).toBe(true);
+    expect(output.match(/PASS  site build/g)).toHaveLength(1);
+    expect(output).toContain("PASS  printer screen");
+    expect(output).toContain("PASS  status screen");
+    const types = Bun.spawn(
+      [
+        "bun",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "--strict",
+        "--target",
+        "esnext",
+        "--module",
+        "esnext",
+        "--moduleResolution",
+        "bundler",
+        "--skipLibCheck",
+        "--types",
+        "bun",
+        "src/assets.d.ts",
+        join(project, "h.specs", "screens", "printer.ts"),
+        join(project, "h.specs", "screens", "status.ts"),
+        join(project, "site", "main.ts"),
+      ],
+      { cwd: join(import.meta.dir, ".."), stdout: "inherit" },
+    );
+    expect(await types.exited).toBe(0);
+    const { loadCounter } = await import(join(project, "generated", "counter.ts"));
+    const engine = await loadCounter(await Bun.file(join(project, "generated", "counter.wasm")).arrayBuffer());
+    const max = (1n << 64n) - 1n;
+    for (const count of [0n, 1n, (1n << 63n) - 1n, 1n << 63n, max - 1n, max]) {
+      expect(engine.counter_next({ count })).toBe(count === max ? max : count + 1n);
+    }
+    for (const count of [-1n, max + 1n]) expect(() => engine.counter_next({ count })).toThrow(RangeError);
+    expect(() => engine.counter_next({ count: 1 })).toThrow(TypeError);
+  },
+  timeout,
+);
+
+test(
+  "the typed wrapper exists before any implementation does",
+  async () => {
+    const { passed, output, project } = await check({ impl: null });
+    expect(passed).toBe(false);
+    expect(output).toContain("There is no implementation yet");
+    expect(await Bun.file(join(project, "generated", "counter.ts")).text()).toContain("counter_next: (args: { count: bigint }) => bigint");
+  },
+  timeout,
+);
+
+test(
+  "a spec that uses a name it never introduced is rejected before any agent work",
+  async () => {
+    const { passed, output } = await check({ spec: "unbound-name.lean" });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  Counter bind");
+  },
+  timeout,
+);
+
+test(
+  "a contract whose intent names an element it never declared is rejected before any agent work",
+  async () => {
+    const { passed, output } = await check({ contract: "names-a-missing-element.ts" });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  printer contract");
+    expect(output).toContain("PASS  status contract");
+    expect(output).toContain("SKIP  site build");
+  },
+  timeout,
+);
+
+test(
+  "an intent that no use of the page ever exercised fails, because nothing is known about it",
+  async () => {
+    const { passed, output } = await check({ contract: "never-exercised.ts" });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  printer screen");
+    expect(output).toContain("an impossible count prints nothing");
+    expect(output).toContain("PASS  status screen");
+  },
+  timeout,
+);
+
+test.each(["unproven.lean", "extra-axiom.lean", "exports-another-function.lean", "imports-lean.lean"])(
+  "an implementation that is %s is rejected at the proof",
+  async (impl) => {
+    const { passed, output } = await check({ impl });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  Counter prove");
+  },
+  timeout,
+);
+
+test.each([
+  'notation "unitTest" => True',
+  '#eval IO.println "unnecessary evaluation"',
+  "@[export counter_extra] def extra (x : UInt64) := x",
+  "unsafe def unchecked (x : UInt64) := x",
+])(
+  "rejects an otherwise valid implementation containing %s",
+  async (append) => {
+    const { passed, output, project } = await check({ append });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  Counter prove");
+    expect(await Bun.file(join(project, "generated", "counter.wasm")).exists()).toBe(false);
+  },
+  timeout,
+);
+
+test.each([
+  "counts-itself.ts",
+  "never-advances.ts",
+  "prints-twice.ts",
+  "edits-the-message.ts",
+  "keeps-the-message.ts",
+  "runs-its-own-wasm.ts",
+])(
+  "a built site that %s is rejected",
+  async (site) => {
+    const { passed, output } = await check({ site });
+    expect(passed).toBe(false);
+    expect(output).toContain("FAIL  printer screen");
+  },
+  timeout,
+);
+
+test("init keeps what a person wrote, and adds its own parts once", async () => {
+  const project = await temporaryProject();
+  await cp(join(fixture, "h.surety.toml"), join(project, "h.surety.toml"));
+  await Bun.write(join(project, "AGENTS.md"), "# House rules\n");
+  await Bun.write(join(project, ".claude", "settings.json"), JSON.stringify({ model: "mine", permissions: { deny: ["Bash(rm *)"] } }));
+  for (const _ of [1, 2]) await Bun.spawn(["bun", cli, "init"], { cwd: project, stdout: "ignore" }).exited;
+
+  expect(await Bun.file(join(project, "h.surety.toml")).text()).toBe(await Bun.file(join(fixture, "h.surety.toml")).text());
+  const agents = await Bun.file(join(project, "AGENTS.md")).text();
+  expect(agents).toStartWith("# House rules\n");
+  expect(agents.split("SURETY.md").length).toBe(2);
+  expect(await Bun.file(join(project, "h.SURETY.md")).exists()).toBe(true);
+
+  const settings = await Bun.file(join(project, ".claude", "settings.json")).json();
+  expect(settings.model).toBe("mine");
+  expect(settings.permissions.deny).toEqual(["Bash(rm *)", "Edit(**/h.*)", "Edit(**/h.*/**)"]);
+});
+
+test("a config that keeps specs outside an h. folder is rejected", async () => {
+  const project = await temporaryProject();
+  await Bun.write(join(project, "h.surety.toml"), 'toolchain = "x"\ngenerated = "generated"\n\n[logic]\nspecs = "specs"\nimpl = "impl"\n');
+  const run = Bun.spawn(["bun", cli, "check"], { cwd: project, stdout: "pipe", stderr: "pipe" });
+  expect(await run.exited).toBe(1);
+  expect(await new Response(run.stderr).text()).toContain("must sit in a folder whose name starts with h.");
+});

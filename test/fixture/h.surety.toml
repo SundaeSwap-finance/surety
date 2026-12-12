@@ -1,0 +1,15 @@
+toolchain = "leanprover/lean4:v4.36.0"
+generated = "generated"
+
+[logic]
+specs = "h.specs/logic"
+impl = "impl/logic"
+
+[screens]
+runs = 250
+specs = "h.specs/screens"
+
+[site]
+folder = "site"
+build = "bun build index.html status.html --outdir dist"
+output = "dist"

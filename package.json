@@ -1,0 +1,17 @@
+{
+  "name": "surety",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle:screen": "bun build src/screen/child.ts --target=bun --outfile=build/screen-child.js && cp src/screen/protocol.ts build/screen-protocol.txt",
+    "build": "bun run bundle:screen && bun build src/cli.ts --compile --outfile=dist/surety",
+    "link": "bun run build && mkdir -p ~/.local/bin && ln -sf \"$PWD/dist/surety\" ~/.local/bin/surety",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "fast-check": "4.11.0",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3"
+  }
+}
