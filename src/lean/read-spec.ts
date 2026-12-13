@@ -23,6 +23,7 @@ const rejectUnsupported = ({ exports, constants }: Boundary) => {
  * `UInt64` definitions become constants. No implementation is needed to know either.
  */
 export const readBoundary = async ({ module, workspace }: { module: ModuleConfig; workspace: Workspace }): Promise<Boundary> => {
+  await workspace.buildSpecs();
   const finished = await runScript({ module, workspace, name: "Signatures", script: reader + signatures, withImpl: false });
   if (!finished.ok) throw new Rejected(workspace.readable(`${shown(module.spec)} cannot be read as a spec\n${untagged(finished)}`.trim()));
 

@@ -5,8 +5,13 @@ import audit from "./audit.lean" with { type: "text" };
 import reader from "./spec.lean" with { type: "text" };
 import { addImplementation, runScript, tagged, untagged, type Workspace } from "./workspace";
 
-export const prove = async ({ module, workspace, boundary }: { module: ModuleConfig; workspace: Workspace; boundary: Boundary }) => {
-  await addImplementation({ module, workspace });
+export const prove = async ({
+  module,
+  workspace,
+  boundary,
+  source,
+}: { module: ModuleConfig; workspace: Workspace; boundary: Boundary; source: string }) => {
+  await addImplementation(module, workspace, source);
   await runOrReject({
     command: ["lake", "env", "leanchecker", `Impl.${module.name}`],
     cwd: workspace.root,

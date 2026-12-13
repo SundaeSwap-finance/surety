@@ -37,7 +37,7 @@ export const matchWasm = async ({
   workspace: Workspace;
   wasm: Uint8Array<ArrayBuffer>;
 }) => {
-  const { samples } = config.lean;
+  const { samples } = config.lean!;
   const seed = crypto.getRandomValues(new BigUint64Array(1))[0];
   const file = join(workspace.root, `${module.name}Samples.lean`);
   const loops = boundary.exports.map((signature) => samplingLoop(signature, { module, seed, samples }));

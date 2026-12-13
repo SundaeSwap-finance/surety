@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test } from "bun:test";
 import { cp } from "node:fs/promises";
-import { bundleScreen, cleanProjects, temporaryProject } from "./project";
+import { bundleScreen, cleanProjects, runCheck, temporaryProject } from "./project";
 import { join } from "node:path";
 
 const fixture = join(import.meta.dir, "fixture");
@@ -30,9 +30,7 @@ const check = async ({ spec, contract, impl, site, append }: Changes = {}) => {
   await cp(join(fixture, "site"), join(project, "site"), { recursive: true });
   if (site) await cp(join(liars, "site", site), join(project, "site", "main.ts"));
 
-  const run = Bun.spawn(["bun", cli, "check"], { cwd: project, stdout: "pipe", stderr: "pipe" });
-  const [code, stdout, stderr] = await Promise.all([run.exited, new Response(run.stdout).text(), new Response(run.stderr).text()]);
-  return { passed: code === 0, output: stdout + stderr, project };
+  return runCheck(project);
 };
 
 const timeout = 120_000;

@@ -1,10 +1,45 @@
 # Surety
 
-Define a one-screen site's behavior in **two short files**. You describe the logic in Lean and the user interactions in TypeScript. A coding agent builds the site, and Surety checks its work against both contracts.
+Describe logic in Lean, screen interactions in TypeScript, or both. A coding agent builds the implementation, and Surety checks its work against your contracts.
+
+## Set up a repository
+
+Run `surety init` in the project root. Use the arrow keys to choose the checks for a new configuration and press Enter to confirm. Ctrl+C cancels the selection. Basic terminals offer a numbered list.
+
+| Choice | What `surety check` verifies | What to write |
+| --- | --- | --- |
+| Lean | Proofs and the generated WASM | `.lean` specs in `h.specs/logic` |
+| Screen | A built site against screen contracts, without Lean or engine functions | `.ts` or `.tsx` contracts in `h.specs/screens` |
+| Both (default) | Lean proofs, WASM, screen behavior and calls from the site to the proven logic | Both kinds of specs |
+
+Setup inspects the configured spec and site folders and reports what's missing. It checks for Lean and Lake when logic is enabled, and for Bun when the site build uses it. If a tool is missing, Surety asks before installing it. Press Enter to skip an installation. You can rerun `surety init` later to check dependencies and refresh the agent rules while keeping your `h.surety.toml`.
+
+To select a mode directly, use `surety init --verify lean`, `surety init --verify screen`, or `surety init --verify both`. Without a terminal, `init` skips prompts and installations and defaults to both for a new configuration.
+
+Run `surety --help` for command examples or `surety init --help` to preview the full starter configuration. In a terminal, `surety check` shows the active stage and summarizes passed, failed and skipped checks. Redirected output stays plain. Set `NO_COLOR=1` to disable colors or `TERM=dumb` to use the basic display.
+
+### Repeat a check
+
+`surety check` automatically reuses successful results and labels them **CACHED**. Run `surety check --no-cache` to repeat every check, draw fresh random samples and refresh the cache.
+
+- **Lean** checks each implementation separately. Editing one implementation reruns its proof, WASM build and comparisons. Changing any spec or the Lean toolchain invalidates all modules because they can import each other's specs. Surety checks the generated WASM against its recorded digest before reuse and rebuilds missing or changed files.
+- **Screens** always validate contracts, run the configured build and inspect its output. The build can read files anywhere, so Surety compares the files it actually produced. A change to the built site or engine bindings invalidates all screen sessions. Changing just one contract or a local helper reruns the screens that depend on it.
+
+Changing sample or session counts reruns the corresponding checks. A cached result represents the samples from the earlier run. Use `--no-cache` for a fresh verification or when a contract depends on external state. Surety tracks static local imports and reruns sessions when it encounters dependencies it can't trace, such as package imports.
+
+Results live outside the checkout in `$XDG_CACHE_HOME/surety` (default `~/.cache/surety`), separately for each config file. Changing the Surety binary invalidates them.
+
+### Install host tools separately
+
+Run `surety install` to install missing tools for the checks in `h.surety.toml` without further prompts. It leaves project files alone and never runs the site build. You can also run it before setup. It defaults to both checks when there's no config. Use `surety install --verify lean` or `surety install --verify screen` to select one.
+
+Surety looks for tools on your PATH first, then in `~/.elan/bin` and `~/.bun/bin` (or the locations set by `ELAN_HOME` and `BUN_INSTALL`). Setup and verification use the same search order. If you use Elan, Surety checks its installed toolchains for the configured version.
+
+For missing tools, both commands use [Elan](https://lean-lang.org/doc/reference/latest/Build-Tools-and-Distribution/Managing-Toolchains-with-Elan/) for pinned Lean releases and the [Bun installer](https://bun.com/docs/installation) for builds that invoke `bun`. Their installers may update your shell profile. Set up custom Lean toolchains and other site build tools manually.
 
 ## A simple counter
 
-Run `surety init` in an empty project. Keep the default settings and add these two files.
+Choose **Both** in an empty project and add these two files.
 
 ### `h.specs/logic/Counter.lean`
 
@@ -49,9 +84,9 @@ The call to `engine.counter_next` in `expect` tells Surety to check that the pag
 
 ## Project settings
 
-`surety init` installs the agent rules and a [starter configuration](src/init/starter.toml). Edit `h.surety.toml` to change paths or the build command. To check another project, use `surety check --config path/to/h.surety.toml`.
+Edit `h.surety.toml` to change checks, paths or the build command. The [full starter configuration](src/init/starter.toml) enables both checks. Lean requires `toolchain` and `[logic]`. Screen verification requires `[screens]` and `[site]`. Keep `generated` in every mode. To check another project, use `surety check --config path/to/h.surety.toml`.
 
-Keep project paths under the directory containing the config. Use ordinary files and directories without symlinks. Use a dedicated generated directory and keep specs under an `h.` directory. Omit both `[screens]` and `[site]` for logic-only projects. An enabled spec directory must contain at least one spec.
+Keep project paths under the directory containing the config. Use ordinary files and directories without symlinks. Use a dedicated generated directory and keep specs under an `h.` directory. Each enabled spec directory must contain at least one spec before you run `surety check`.
 
 ## Screen contracts
 
@@ -92,4 +127,4 @@ bun test
 bun run build
 ```
 
-The build writes `dist/surety`. Tests build the browser helper and use temporary projects.
+The build writes `dist/surety`. Run `bun run link` to build and link the binary into `~/.local/bin`. Tests build the browser helper and use temporary projects.
