@@ -41,6 +41,10 @@ export const contract = defineScreen({
 
 Surety checks for one `counter_next` call and no console logs per click. It substitutes different return values to catch a page that calculates the answer itself.
 
+Here’s a passing run of `surety check` on a working implementation of the counter.
+
+![Terminal output showing all seven stages passed, including 10,000 WASM comparisons and 1,000 screen sessions.](docs/surety-check.png)
+
 ## Hand it to an agent
 
 Review [`h.surety.toml`](src/init/starter.toml) and both contracts. Run `surety pin` and save the digest outside the agent’s workspace as `SURETY_PIN`.
