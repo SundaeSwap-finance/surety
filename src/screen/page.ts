@@ -7,7 +7,9 @@ import { createRuntime } from "./runtime";
 import type { StandInEngine } from "./stand-in";
 
 const origin = "https://site.test";
-export const openPage = async (setup: Setup, engine: StandInEngine) => {
+type Inspect = (element: Element) => void;
+
+export const openPage = async (setup: Setup, engine: StandInEngine, inspect?: Inspect) => {
   const resource = (path: string) => {
     const url = new URL(path, origin + setup.page);
     if (url.origin !== origin || url.protocol !== "https:") throw new Rejected("External requests are not allowed");
@@ -68,7 +70,7 @@ export const openPage = async (setup: Setup, engine: StandInEngine) => {
     throw new Rejected(`Element "${known.testId}" is not a ${known.kind}`);
   };
   const scripts = new Set<Element>();
-  const validateDocument = () => {
+  const validateDocument = (inspectNode?: Inspect) => {
     if (document.querySelector("iframe, object, embed, base, meta[http-equiv], noscript")) {
       throw new Rejected("Unsupported embedded document or navigation");
     }
@@ -80,11 +82,12 @@ export const openPage = async (setup: Setup, engine: StandInEngine) => {
       }
       if (el.localName === "script" && !scripts.has(el)) throw new Rejected("Unexpected script in the page");
       if (["img", "audio", "video", "source"].includes(el.localName) && el.hasAttribute("src")) resource(el.getAttribute("src")!);
+      inspectNode?.(el);
     }
   };
   const observe = (skipped = false): Shown => {
     runtime.settle();
-    validateDocument();
+    validateDocument(skipped ? undefined : inspect);
     return {
       snapshot: Object.fromEntries(Object.entries(setup.elements).map(([name, known]) => [name, read(known)])),
       skipped,

@@ -26,7 +26,7 @@ const print = ({ stage, status, note }: Outcome, width: { name: number; claim: n
 };
 
 /** Stages within a group are independent. Later groups depend on the whole group passing. */
-export const runStages = async (groups: (Stage | Stage[])[], mode: "check" | "validate") => {
+export const runStages = async (groups: (Stage | Stage[])[], mode: "check" | "validate" | "coverage") => {
   const tally = { ...initial, rejected: 0n };
   const stages = groups.flat();
   const width = {
@@ -49,7 +49,7 @@ export const runStages = async (groups: (Stage | Stage[])[], mode: "check" | "va
         const note = await stage.run();
         completed.add(key);
         tally[stage.kind]++;
-        print({ stage, status: mode === "validate" ? "PASS" : "OK", note }, width);
+        if (mode !== "coverage") print({ stage, status: mode === "validate" ? "PASS" : "OK", note }, width);
       } catch (error) {
         tally.rejected++;
         const note = error instanceof Rejected ? error.message : String(error instanceof Error ? (error.stack ?? error.message) : error);

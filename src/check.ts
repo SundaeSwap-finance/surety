@@ -4,6 +4,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { bindingFor } from "./binding/bind";
 import type { Boundary } from "./boundary";
 import type { Config, ModuleConfig, ScreenConfig } from "./config";
+import { printCoverage, type CoverageReports } from "./coverage-report";
 import { buildWasm } from "./lean/build";
 import { matchWasm } from "./lean/match";
 import { prove } from "./lean/prove";
@@ -29,6 +30,7 @@ type Context = {
   artifacts: Map<string, string>;
   files: Map<string, Buffer>;
   pages: Map<ScreenConfig, string>;
+  coverage?: CoverageReports;
   publish: (path: string, data: string | Uint8Array) => Promise<void>;
 };
 
@@ -98,17 +100,21 @@ const everyBoundary = (boundaries: Map<string, Boundary>): Boundary => ({
 
 const contractRead = (config: Config, screen: ScreenConfig) => [dirname(screen.contract), dirname(config.protocol!)];
 
-const contractStage = ({ config, workDir, pages }: Context, screen: ScreenConfig): Stage => ({
+const contractStage = ({ config, workDir, pages, coverage }: Context, screen: ScreenConfig): Stage => ({
   kind: "declared",
   name: `${screen.name} contract`,
   claim: "The screen declares valid rules",
   run: async () => {
-    const { rules, page } = await runWorker(
+    const { rules, page, declared } = await runWorker(
       workDir,
-      { kind: "contract", screen },
+      { kind: "contract", screen, coverage: !!coverage },
       contractRead(config, screen),
     );
     if (!Number.isSafeInteger(rules) || rules < 1 || typeof page !== "string") throw new Rejected("Invalid contract result");
+    if (coverage) {
+      if (!declared) throw new Rejected("Missing control declarations");
+      coverage.set(screen, { page, declared });
+    }
     pages.set(screen, page);
     return `${page}, ${count(rules)} ${rules === 1 ? "rule" : "rules"}`;
   },
@@ -145,12 +151,19 @@ const screenStage = (context: Context, screen: ScreenConfig): Stage => ({
       {
         kind: "screen",
         screen,
+        coverage: !!context.coverage,
         engines,
         boundary: everyBoundary(boundaries),
         files: [...files].map(([name, data]) => [name, data.toString("base64")]),
       },
       contractRead(config, screen),
     );
+    const report = context.coverage?.get(screen);
+    if (report) {
+      if (!result.coverage) throw new Rejected("Missing screen coverage");
+      report.samples = result.coverage;
+    }
+    if ("failure" in result) throw new Rejected(result.failure);
     const { runs, page, enginesInUse, leastExercised } = result;
     if (
       runs !== screen.runs ||
@@ -161,6 +174,7 @@ const screenStage = (context: Context, screen: ScreenConfig): Stage => ({
     ) {
       throw new Rejected("Incomplete or inconsistent screen result");
     }
+    if (report) report.complete = true;
     const engine = enginesInUse.length === 0 ? "no engine in use" : `${enginesInUse.join(", ")} bytes as proven`;
     const coverage = leastExercised === undefined ? "" : `, each intent checked ${count(leastExercised)}+ times`;
     return `sampled, ${count(screen.runs)} sessions${coverage}; ${engine}`;
@@ -178,7 +192,7 @@ const intact = async ({ artifacts, files, config }: Context) => {
 };
 
 type Check = { configPath: string } & (
-  | { mode: "check"; expected?: never; out?: never }
+  | { mode: "check" | "coverage"; expected?: never; out?: never }
   | { mode: "validate"; expected: string; out?: string }
 );
 
@@ -190,7 +204,7 @@ export const check = async ({ configPath, mode, expected, out }: Check): Promise
   try {
     const { config, original, pin, unchanged } = await snapshot({ configPath, workDir, expected });
     if (out && !config.site) throw new Rejected("Export requires a site");
-    const title = validating ? "VALIDATION" : "LOCAL CHECK";
+    const title = validating ? "VALIDATION" : mode === "coverage" ? "LOCAL COVERAGE" : "LOCAL CHECK";
     console.log(`  ${title}    ${printable(join(original.root, basename(configPath)))}`);
     if (validating) console.log(`  Approved specs ${pin}`);
 
@@ -203,6 +217,7 @@ export const check = async ({ configPath, mode, expected, out }: Check): Promise
       boundaries: new Map(),
       files: new Map(),
       pages: new Map(),
+      coverage: mode === "coverage" ? new Map() : undefined,
       artifacts,
       publish: async (path, data) => {
         await writeProjectFile(config.root, path, data);
@@ -232,10 +247,14 @@ export const check = async ({ configPath, mode, expected, out }: Check): Promise
       inputsStable: BigInt(inputsStable),
       artifactsStable: BigInt(artifactsStable),
     });
-    if (tally.rejected) return false;
+    if (tally.rejected) {
+      if (context.coverage) printCoverage({ config, reports: context.coverage, tally });
+      return false;
+    }
     if (!inputsStable) throw new Rejected("Inputs changed during verification");
     if (!artifactsStable) throw new Rejected("Artifacts changed during verification");
     if (verdict === 1n && !validating) {
+      if (context.coverage) printCoverage({ config, reports: context.coverage, tally });
       console.log('\n  Local checks passed. For acceptance, run surety validate --expect "$SURETY_PIN" with your saved digest.');
       return true;
     }

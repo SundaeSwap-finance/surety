@@ -3,18 +3,21 @@ import { join } from "node:path";
 import bundle from "../build/worker.js" with { type: "file" };
 import type { Boundary } from "./boundary";
 import type { ScreenConfig } from "./config";
+import type { declaredControls, ScreenReport } from "./screen/coverage";
 import type { ProvenEngine } from "./screen/messages";
 import { ownBun, Rejected, runOrReject } from "./run";
 
 export type Job =
   | { kind: "match"; samples: number; seed: string; boundary: Boundary; wasm: string; output: string }
-  | { kind: "contract"; screen: ScreenConfig }
-  | { kind: "screen"; screen: ScreenConfig; boundary: Boundary; engines: ProvenEngine[]; files: [string, string][] };
+  | { kind: "contract"; screen: ScreenConfig; coverage?: boolean }
+  | { kind: "screen"; screen: ScreenConfig; boundary: Boundary; engines: ProvenEngine[]; files: [string, string][]; coverage?: boolean };
 
 type Results = {
   match: { compared: number };
-  contract: { page: string; rules: number };
-  screen: { runs: number; page: string; enginesInUse: string[]; leastExercised?: number };
+  contract: { page: string; rules: number; declared?: ReturnType<typeof declaredControls> };
+  screen:
+    | { runs: number; page: string; enginesInUse: string[]; leastExercised?: number; coverage?: ScreenReport }
+    | { failure: string; coverage: ScreenReport };
 };
 
 export const runWorker = async <T extends Job>(workDir: string, job: T, read: string[] = []): Promise<Results[T["kind"]]> => {

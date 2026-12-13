@@ -11,9 +11,10 @@ const usage = `Usage:
   surety init
   surety pin [--config <file>]
   surety check [--config <file>]
+  surety coverage [--config <file>]
   surety validate --expect <sha256> [--config <file>] [--out <new-directory>]
 
-  Run check for local feedback.
+  Run check for local feedback or coverage to see gaps.
   Run validate with the digest saved from surety pin for acceptance.`;
 
 const [command, ...args] = process.argv.slice(2);
@@ -53,7 +54,7 @@ try {
     await init(process.cwd());
   } else if (command === "pin" && expected === undefined && out === undefined) {
     console.log((await rules(configPath)).pin);
-  } else if (command === "check") {
+  } else if (command === "check" || command === "coverage") {
     if (expected !== undefined || out !== undefined) {
       console.error('  Only surety validate accepts --expect or --out. Run surety validate --expect "$SURETY_PIN" with your saved digest.');
       process.exitCode = 2;

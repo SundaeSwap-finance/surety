@@ -71,6 +71,49 @@ test(
 );
 
 test(
+  "coverage reports observed gaps without publishing files or accepting approval options",
+  async () => {
+    const project = await temporaryProject();
+    await cp(fixture, project, { recursive: true });
+    const page = Bun.file(join(project, "site", "status.html"));
+    await Bun.write(page, (await page.text()).replace("</body>", '<button data-testid="reset">Reset</button></body>'));
+    const before = digest(await tree(project));
+    const args = [cli, "coverage", "--config", join(project, "h.surety.toml")];
+    const run = Bun.spawn(args, { stdout: "pipe", stderr: "inherit" });
+    const output = await new Response(run.stdout).text();
+    expect(await run.exited, output).toBe(0);
+    expect(output).toContain("100% 2/2");
+    expect(output).toContain("0% 0/500");
+    expect(output).toContain("reset");
+    for (const extra of [
+      ["--out", "release"],
+      ["--expect", "0".repeat(64)],
+    ]) {
+      const invalid = Bun.spawn([...args, ...extra], { cwd: project, stdio: ["ignore", "ignore", "ignore"] });
+      expect(await invalid.exited).toBe(2);
+    }
+    expect(digest(await tree(project))).toBe(before);
+  },
+  timeout,
+);
+
+test(
+  "coverage preserves failed screen verdicts while reporting unreachable intents and other screens",
+  async () => {
+    const project = await temporaryProject();
+    await cp(fixture, project, { recursive: true });
+    await cp(join(liars, "contract", "never-exercised.ts"), join(project, "h.specs", "screens", "messages.ts"));
+    const run = Bun.spawn([cli, "coverage"], { cwd: project, stdout: "pipe", stderr: "inherit" });
+    const output = await new Response(run.stdout).text();
+    expect(await run.exited, output).toBe(1);
+    expect(output).toContain("0% 0/1");
+    expect(output).toContain("100% 500/500");
+    expect(output).toContain("An invalid count leaves the console log empty");
+  },
+  timeout,
+);
+
+test(
   "one build checks contracts on separate pages and emits typed bindings",
   async () => {
     const { passed, output, project } = await validate();

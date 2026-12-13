@@ -4,6 +4,7 @@ import type { Boundary } from "../boundary";
 import type { ScreenConfig } from "../config";
 import { Rejected } from "../run";
 import { actionsFor, rejection, type AnyContract } from "./actions";
+import type { Coverage } from "./coverage";
 import { checkOutcome, checkValues, evaluate, namedRule } from "./expectations";
 import type { Performed, ProvenEngine, RawCall, Setup, Shown } from "./messages";
 import { openPage } from "./page";
@@ -25,11 +26,12 @@ type Observation = {
   change?: { action: Performed; before: Snapshot };
 };
 
-export const judgeScreen = (contract: AnyContract, boundary: Boundary) => {
+export const judgeScreen = (contract: AnyContract, boundary: Boundary, tracker?: ReturnType<Coverage["track"]>) => {
   const { elements, onOpen } = contract;
   const always = Object.entries(contract.always ?? {});
   const intents = Object.entries(contract.intents ?? {});
   const exercised = new Map(intents.map(([name]) => [name, 0]));
+  tracker?.watch(exercised);
   const enginesInUse = new Set<string>();
 
   const judge = ({ engine: { named: engine, recordInto }, shown, change }: Observation) => {
@@ -37,13 +39,16 @@ export const judgeScreen = (contract: AnyContract, boundary: Boundary) => {
     const { snapshot: screen, logs } = shown;
     const calls = namedCalls(shown.calls, boundary);
     const state = { screen, engine, calls, logs };
-    const check = (expected: unknown) => checkValues(expected, elements, screen);
+    const observation = tracker?.observe(change?.action);
+    const compared = observation?.compared;
+    const observed = { screen, calls, logs, compared };
+    const check = (expected: unknown) => checkValues(expected, elements, observed);
     const screenRule = (label: string, rule: NonNullable<AnyContract["onOpen"]>) =>
-      namedRule(label, () => evaluate(rule, state, check));
+      namedRule(label, () => evaluate({ label, rule, context: state, check, compared }));
     if (!change && onOpen !== undefined) screenRule("onOpen", onOpen);
     for (const [name, rule] of always) screenRule(`always "${name}"`, rule);
 
-    if (!change) return;
+    if (!change) return observation?.finish();
     const { before, action } = change;
     for (const [name, intent] of intents) {
       if (!matches(intent.when, action)) continue;
@@ -57,11 +62,13 @@ export const judgeScreen = (contract: AnyContract, boundary: Boundary) => {
         const required: RawCall[] = [];
         const result = { before, after: screen, engine: typeof intent.expect === "function" ? recordInto(required) : engine, calls, logs };
         const context = action.kind === "type" ? { ...result, value: action.text } : result;
-        evaluate(intent.expect, context, (expected) => checkOutcome(expected, elements, state));
-        if (required.length) checkOutcome({ calls: namedCalls(required, boundary) }, elements, state);
+        evaluate({ label, rule: intent.expect, context, check: (expected) => checkOutcome(expected, elements, observed), compared });
+        if (required.length) checkOutcome({ calls: namedCalls(required, boundary) }, elements, observed);
+        if (compared) compared.matched = true;
         exercised.set(name, exercised.get(name)! + 1);
       });
     }
+    observation?.finish();
   };
 
   const summary = (runs: number) => {
@@ -105,13 +112,15 @@ const session = async ({
   engine,
   actions,
   judge,
+  inspect,
 }: {
   setup: Setup;
   engine: StandInEngine;
   actions: Performed[];
   judge: ReturnType<typeof judgeScreen>["judge"];
+  inspect?: Coverage["inspect"];
 }) => {
-  const page = await openPage(setup, engine);
+  const page = await openPage(setup, engine, inspect);
   try {
     judge({ engine, shown: page.opened });
     let before = page.opened.snapshot;
@@ -137,25 +146,27 @@ export const checkScreen = async ({
   files,
   engines,
   boundary,
+  coverage,
 }: {
   screen: ScreenConfig;
   contract: AnyContract;
   files: Map<string, Buffer>;
   engines: ProvenEngine[];
   boundary: Boundary;
+  coverage?: Coverage;
 }) => {
   const elements = Object.fromEntries(
     Object.entries(contract.elements).map(([name, { testId, kind }]) => [name, { testId: testId ?? name, kind }]),
   );
   const setup = { files, page: contract.page ?? "/", elements, engines };
   const real = deliveredEngine(setup, boundary);
-  const live = judgeScreen(contract, boundary);
-  const simulated = setup.engines.length ? judgeScreen(contract, boundary) : undefined;
+  const live = judgeScreen(contract, boundary, coverage?.track("actual"));
+  const simulated = setup.engines.length ? judgeScreen(contract, boundary, coverage?.track("substitute")) : undefined;
   const holds = fc.asyncProperty(actionsFor(contract), async (actions) => {
-    await session({ setup, engine: real, actions, judge: live.judge });
+    await session({ setup, engine: real, actions, judge: live.judge, inspect: coverage?.inspect });
     if (simulated) {
       const engine = standInEngine({ boundary, seed: randomBytes(32).toString("hex") });
-      await session({ setup, engine, actions, judge: simulated.judge });
+      await session({ setup, engine, actions, judge: simulated.judge, inspect: coverage?.inspect });
     }
   });
   const result = await fc.check(holds, { numRuns: screen.runs, seed: randomInt(2 ** 31), endOnFailure: true });

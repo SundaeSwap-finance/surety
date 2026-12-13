@@ -2,7 +2,7 @@
 
 Written by `surety init`. Run it again to update this file. Do not edit it by hand.
 
-Use the installed `surety` binary. Run `surety check` for local feedback. The reviewer runs `surety validate` independently with the approved digest.
+Use the installed `surety` binary. Run `surety check` for local feedback and `surety coverage` to identify gaps. Report gaps to the reviewer, who runs `surety validate` independently with the approved digest.
 
 ## Hard rules
 
