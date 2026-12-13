@@ -23,7 +23,12 @@ declare module "*.wasm" {
   export default path;
 }
 
-declare module "*/screen-child.js" {
+declare module "*/worker.js" {
   const path: string;
   export default path;
+}
+
+declare module "*/browser.js" {
+  const text: string;
+  export default text;
 }

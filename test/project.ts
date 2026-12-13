@@ -12,7 +12,7 @@ export const cleanProjects = async () => {
   await Promise.all(projects.splice(0).map((project) => rm(project, { recursive: true, force: true })));
 };
 
-export const bundleScreen = async () => {
-  const bundle = Bun.spawn(["bun", "run", "bundle:screen"], { cwd: join(import.meta.dir, ".."), stdout: "ignore" });
-  if ((await bundle.exited) !== 0) throw new Error("Screen bundling failed");
+export const buildCli = async () => {
+  const bundle = Bun.spawn(["bun", "run", "build"], { cwd: join(import.meta.dir, ".."), stdout: "ignore" });
+  if ((await bundle.exited) !== 0) throw new Error("CLI build failed");
 };

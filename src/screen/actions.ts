@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { shown } from "../paths";
 import { Rejected } from "../run";
-import type { Performed } from "./messages";
+import { maxActions, type Performed } from "./messages";
 import type { ScreenContract, Elements, Generators } from "./protocol";
 import type { StandInEngine } from "./stand-in";
 
@@ -22,13 +22,13 @@ export const actionsFor = (contract: AnyContract): fc.Arbitrary<Performed[]> => 
     }
     return element.kind === "button" ? [fc.record({ kind: fc.constant("click" as const), element: fc.constant(name) })] : [];
   });
-  return kinds.length ? fc.array(fc.oneof(...kinds), { maxLength: 12 }) : fc.constant([]);
+  return kinds.length ? fc.array(fc.oneof(...kinds), { maxLength: maxActions }) : fc.constant([]);
 };
 
-type Counterexample = [seed: number, actions: Performed[]];
+type Counterexample = [actions: Performed[]];
 
 export const rejection = (result: fc.RunDetails<Counterexample>): Rejected => {
-  const [seed, actions] = result.counterexample!;
+  const [actions] = result.counterexample!;
   const cause = result.errorInstance instanceof Error ? result.errorInstance.message : String(result.errorInstance);
-  return new Rejected([cause, "Smallest failing case:", `  engine seed: ${seed}`, `  actions:     ${fc.stringify(actions)}`].join("\n"));
+  return new Rejected(`${cause}\nFailing actions: ${fc.stringify(actions)}`);
 };

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { Boundary } from "../boundary";
 import type { ModuleConfig } from "../config";
 import { Rejected, runOrReject } from "../run";
@@ -8,7 +9,9 @@ import { addImplementation, runScript, tagged, untagged, type Workspace } from "
 export const prove = async ({ module, workspace, boundary }: { module: ModuleConfig; workspace: Workspace; boundary: Boundary }) => {
   await addImplementation({ module, workspace });
   await runOrReject({
-    command: ["lake", "env", "leanchecker", `Impl.${module.name}`],
+    read: [workspace.prefix],
+    lean: workspace.root,
+    command: [join(workspace.prefix, "bin", "leanchecker"), `Impl.${module.name}`],
     cwd: workspace.root,
     failure: `The Lean kernel could not replay the declarations of ${module.name}`,
   });

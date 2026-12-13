@@ -1,4 +1,4 @@
-import { projectPath, writeProjectFile } from "../paths";
+import { projectPath, readProjectFile, writeProjectFile } from "../paths";
 import { configName } from "../config";
 import { protect, settingsFile } from "./protect";
 import rules from "./rules.md" with { type: "text" };
@@ -31,7 +31,7 @@ export const init = async (directory: string) => {
   report("wrote", rulesName);
 
   const agents = Bun.file(agentsPath);
-  const written = (await agents.exists()) ? await agents.text() : undefined;
+  const written = (await agents.exists()) ? (await readProjectFile(directory, agentsPath)).toString() : undefined;
   if (written?.includes(rulesName)) {
     report("kept", agentsFile);
   } else if (written === undefined) {

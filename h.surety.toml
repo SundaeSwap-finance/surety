@@ -1,0 +1,6 @@
+toolchain = "leanprover/lean4:v4.36.0"
+generated = "build/generated"
+
+[logic]
+specs = "h.specs/logic"
+impl = "impl/logic"

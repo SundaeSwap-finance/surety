@@ -1,11 +1,11 @@
-import { afterEach, beforeAll, expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
+import { tree } from "../src/snapshot";
 import { Rejected } from "../src/run";
 import { checkContract } from "../src/screen/consistency";
 import { standInEngine } from "../src/screen/stand-in";
-import { bundleScreen, cleanProjects, temporaryProject } from "./project";
+import { cleanProjects, temporaryProject } from "./project";
 
-beforeAll(bundleScreen);
 afterEach(cleanProjects);
 
 const button = '<button data-testid="save">Save</button>';
@@ -13,12 +13,12 @@ const inspect = async ({ html = button, rules = "onOpen: { save: { enabled: true
   const { checkScreen } = await import("../src/screen/check");
   const root = await temporaryProject();
   const screen = { name: "form", contract: join(root, "form.ts"), runs };
-  const site = { folder: root, build: "true", output: join(root, "dist") };
-  if (css) await Bun.write(join(site.output, "page.css"), css);
-  await Bun.write(join(site.output, "index.html"), `<!doctype html><body>${html}</body>`);
+  const output = join(root, "dist");
+  if (css) await Bun.write(join(output, "page.css"), css);
+  await Bun.write(join(output, "index.html"), `<!doctype html><body>${html}</body>`);
   await Bun.write(screen.contract, `export const contract = { elements: { save: { kind: "button" } }, ${rules} };`);
   const contract = await checkContract({ screen });
-  return checkScreen({ screen, contract, site, engines: [], boundary: { exports: [], constants: [] }, workDir: root });
+  return checkScreen({ screen, contract, files: await tree(output), engines: [], boundary: { exports: [], constants: [] } });
 };
 
 const onClick = (expectation: string) => `intents: { save: { when: { click: "save" }, expect: ${expectation} } }`;
@@ -75,6 +75,9 @@ test.each([
   button + button,
   '<div data-testid="save"></div>',
   button + '<script>throw new Error("broken")</script>',
+  '<button data-testid="save" onclick="this.disabled=true"></button>',
+  button + "<script nomodule>void 0</script>",
+  button + '<img src="https://example.invalid/pixel">',
   button + "<script>setTimeout(() => {}, 2000)</script>",
 ])(
   "rejects a broken or unsettled page with %s",
@@ -168,4 +171,72 @@ test("inferred calls belong to one expect, including predicates, and coexist wit
   judge({ engine, shown, change });
   judge({ engine, shown, change });
   expect(() => judge({ engine, shown: { ...shown, calls: [] }, change })).toThrow(/predicate/);
+});
+
+test("page code cannot overwrite the observer's DOM methods or report an invented state", async () => {
+  const html =
+    '<button data-testid="save" disabled></button><script>document.querySelectorAll = () => [];' +
+    'document.querySelector("button").disabled = true; Object.defineProperty(document.querySelector("button"), "disabled", {value:false})</script>';
+  await expect(inspect({ html })).rejects.toBeInstanceOf(Rejected);
+});
+
+test("the observer reads dynamically created and replaced children from the page", async () => {
+  const { openPage } = await import("../src/screen/page");
+  const html =
+    button +
+    `<output data-testid="count"></output>
+    <script>
+      const count = document.querySelector("output");
+      const wheel = document.createElement("span");
+      wheel.appendChild(document.createTextNode("0"));
+      count.appendChild(wheel);
+      count.style.setProperty("--places", "1");
+      count.classList.add("ready", "initial");
+      document.querySelector("button").onclick = () => {
+        count.classList.remove("initial");
+        if (!count.classList.contains("ready") || count.classList.contains("initial")) return;
+        if (count.childElementCount !== Number(count.style.getPropertyValue("--places"))) return;
+        const face = document.createElement("span");
+        face.textContent = String(Number(wheel.firstChild.textContent) + 1);
+        count.children[0].replaceChild(face, wheel.firstChild);
+      };
+    </script>`;
+  const engine = standInEngine({ boundary: { exports: [], constants: [] }, seed: 10 });
+  const page = await openPage(
+    {
+      files: new Map([["index.html", Buffer.from(html)]]),
+      elements: { count: { kind: "text", testId: "count" }, save: { kind: "button", testId: "save" } },
+      page: "/",
+      engines: [],
+    },
+    engine,
+  );
+  try {
+    expect(page.opened.snapshot.count).toBe("0");
+    expect(page.act({ kind: "click", element: "save" }).snapshot.count).toBe("1");
+    expect(page.act({ kind: "click", element: "save" }).snapshot.count).toBe("2");
+  } finally {
+    page.dispose();
+  }
+});
+
+test("page scripts run without Bun, process or any native module loader", async () => {
+  const html =
+    button +
+    `<script>
+    if (typeof Bun !== "undefined" || typeof process !== "undefined" || typeof require !== "undefined") {
+      document.querySelector("button").disabled = true;
+    }
+  </script>`;
+  await inspect({ html });
+});
+
+test.each([
+  'try { document.createElement("script") } catch {}',
+  'fetch("https://example.invalid/").catch(() => {})',
+  "WebAssembly.compile(new Uint8Array([0,97,115,109,1,0,0,0])).catch(() => {})",
+  "try { new WebAssembly.Instance({}); } catch {}",
+  "while (true) {}",
+])("a page cannot hide a policy violation or hang verification with %s", async (script) => {
+  await expect(inspect({ html: button + `<script>${script}</script>` })).rejects.toBeInstanceOf(Rejected);
 });

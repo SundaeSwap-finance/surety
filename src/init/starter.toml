@@ -10,5 +10,4 @@ specs = "h.specs/screens"
 
 [site]
 folder = "site"
-build = "bun install && bun run build"
-output = "dist"
+entries = ["index.html"]

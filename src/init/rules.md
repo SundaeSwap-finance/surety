@@ -2,7 +2,7 @@
 
 Written by `surety init`. Run it again to update this file. Do not edit it by hand.
 
-Surety decides whether your work is accepted. Run it with `surety check`. The `surety` command is installed on this machine; it is not part of this repository.
+Use the installed `surety` binary. Run `surety check` for local feedback. The reviewer runs `surety validate` independently with the approved digest.
 
 ## Hard rules
 
@@ -16,9 +16,9 @@ Surety decides whether your work is accepted. Run it with `surety check`. The `s
 `h.surety.toml` names the folders. Files are matched by name.
 
 - For every `<Name>.lean` in `logic.specs`, write `<Name>.lean` in `logic.impl`.
-- Build one site in `site.folder`, with any stack you choose. Each file in `screens.specs` defines a screen contract. Multiple contracts can target the same page.
+- Build one static site in `site.folder` using the HTML files in `site.entries` and local JS, TS and CSS. Each file in `screens.specs` defines a screen contract. Multiple contracts can target the same page.
 
-Read each spec and contract in full before writing code. Write the logic first: the WASM appears in `generated` only once its proof passes.
+Read each spec and contract in full before writing code. Local checks stage the bindings and WASM in a private workspace. Import the generated files at their configured paths.
 
 ## Logic
 
@@ -26,7 +26,7 @@ Read each spec and contract in full before writing code. Write the logic first: 
 - Define `<Name>.verified : <Name>.Spec`.
 - Each function in the spec must be given to `verified` as a function you marked `@[export <name>_<field>]`, for example `@[export counter_next] def next`.
 - Rejected anywhere in your file: `sorry`; any axiom other than `propext`, `Classical.choice`, `Quot.sound` (so no `bv_decide` or `native_decide`); `unsafe`; `@[implemented_by]`; `@[extern]`.
-- Do not declare syntax, macros, notation, elaborators or initializers. Leave evaluation commands out of the implementation.
+- Use namespaces, sections, open, variables, definitions, abbreviations and theorems. Only the export attribute is permitted.
 - The file is compiled to WASM with no Lean runtime. Exported functions take named `UInt64` arguments and return `UInt64`. They may use `Bool` internally. `Nat` may appear in proofs and in `termination_by`, never in a computed value. Breaking this shows up as undefined `lean_*` symbols at the build step.
 - There is no Mathlib. Use `omega` for linear arithmetic and `grind` for ring identities, after rewriting `UInt64` goals to `Nat` with the `UInt64.toNat_*` lemmas.
 
@@ -34,17 +34,17 @@ Read each spec and contract in full before writing code. Write the logic first: 
 
 Read the `elements` in each `defineScreen` contract. The `onOpen` rule describes the initial view. Named `always` rules apply on load and after every action. Each intent specifies what to `expect` `when` a user types or clicks, subject to an optional `given` condition on the previous view. Every intent must be reachable.
 
-Surety builds the site once by running `site.build` in `site.folder`. It starts each contract independently. It then loads the files in `site.output` in a simulated browser, types into the contract's inputs and clicks its buttons in many random orders, and checks every intent that applies after each action. Only the built files count.
+Surety bundles the configured HTML entries offline. It excludes dotfiles, node_modules, bunfig.toml and dist. Each contract runs independently in a simulated browser. Surety tries random action sequences and checks each applicable intent.
 
 - The built files must work when served as static files from `/`, with no server of your own. A contract's `page` is the path its component is checked at, `/` when left out.
 - Give every element in a contract's `elements` a unique `data-testid` using the element's name, unless it sets `testId`. All of them must be on the page once it has loaded. Surety reads `input()` as its value, `text()` as text content and `button()` as `{ enabled: boolean }`.
 - An intent can inspect the elements `before` and `after` an action, the typed `value`, engine `calls` and console `logs`. Match every named `screen` value and every declared array exactly in order.
 - If `expect` calls the engine, the page must make precisely those calls with the same arguments in the same order. An explicit `calls: []` forbids calls. With neither, the intent leaves engine calls unconstrained.
-- Reach the proven logic only through the generated wrapper in `generated` on the generated WASM, called in the page. Surety records each call. During the check the engine gives arbitrary answers, so a value computed any other way, at build time or on a server, will not match.
+- Reach the proven logic only through the generated wrapper in `generated` on the generated WASM, called in the page. Surety records each call. Surety checks both real and substitute answers.
 - Ship the generated WASM unchanged. Any other WASM module, as a file in the output or run by a page, is rejected.
 - Serve scripts and data from the built site. External requests and page errors fail the check. The browser waits up to 500 ms for pending timers and requests to finish after loading or acting.
-- The simulated browser has no layout or rendering. What an intent describes must not depend on element sizes, visibility or animation frames.
+- The simulated browser supports basic DOM selectors, attributes, form controls, event listeners, timers, local fetches and console logging. Use bundled scripts. Inline event attributes and embedded documents are rejected. It has no layout or rendering. What an intent describes must not depend on element sizes, visibility or animation frames.
 
 ## Definition of done
 
-`surety check` exits `0`.
+Report the result of `surety check`. Only the reviewer can accept the work using the original digest and a trusted verifier.

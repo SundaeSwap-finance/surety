@@ -5,12 +5,16 @@ open Lean Meta
 #eval show MetaM Unit from do
   let env ← getEnv
   let specName := suretyModule ++ `Spec
+  let some idx := env.getModuleIdxFor? specName
+    | throwError "Missing specification {specName}"
+  unless env.header.moduleNames[idx.toNat]! == `Spec ++ suretyModule do
+    throwError "{specName} must be defined by the specification"
   let verifiedName := suretyModule ++ `verified
 
   let mut written : Array Name := #[]
   for (name, _) in env.constants.map₁.toList do
     let some idx := env.getModuleIdxFor? name | continue
-    if env.header.moduleNames[idx.toNat]!.getRoot == `Impl then
+    if env.header.moduleNames[idx.toNat]! == `Impl ++ suretyModule then
       written := written.push name
 
   let trusted : List Name := [`Spec, `Init, `Std]

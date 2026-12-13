@@ -1,62 +1,75 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Config, ModuleConfig } from "../config";
-import preflight from "./preflight.lean" with { type: "text" };
-import { projectPath, shown } from "../paths";
+import { projectPath, readProjectFile, shown } from "../paths";
 import { Rejected, run, type Finished } from "../run";
+import { leanPrefix, type Task } from "../sandbox";
+import preflight from "./preflight.lean" with { type: "text" };
 
-/**
- * A Lake project Surety writes itself, so neither the person nor the agent configures the Lean build.
- * Specs are compiled with `autoImplicit` off, so a name the person forgot to introduce is an error
- * rather than a silent "for every value".
- */
 export type Workspace = {
   root: string;
   project: string;
-  /** Rewrites Surety's own file paths in Lean's output back to the files people edit. */
+  prefix: string;
   readable: (leanOutput: string) => string;
 };
 
-const lakefile = `name = "surety"
+export const leanTask = (workspace: Workspace, args: string[], write: string[] = []): Task => ({
+  command: [join(workspace.prefix, "bin", "lean"), "-j2", "-M2048", ...args],
+  cwd: workspace.root,
+  lean: workspace.root,
+  read: [workspace.prefix],
+  write,
+});
 
-[[lean_lib]]
-name = "Spec"
-globs = ["Spec.+"]
-leanOptions = { autoImplicit = false }
+const compile = async ({ workspace, module, kind }: { workspace: Workspace; module: ModuleConfig; kind: "Spec" | "Impl" }) => {
+  const base = join(kind, module.name);
+  const output = join(workspace.root, "out", base);
+  await mkdir(output, { recursive: true });
+  const args = kind === "Spec" ? ["-DautoImplicit=false"] : ["-c", join(output, "module.c")];
+  const built = await run(leanTask(workspace, [...args, "-o", join(output, "module.olean"), `${base}.lean`], [output]));
+  if (!built.ok) {
+    const label = kind === "Spec" ? "spec" : "implementation";
+    throw new Rejected(workspace.readable(`The ${label} does not compile\n${built.stdout}${built.stderr}`.trim()));
+  }
+  for (const suffix of kind === "Spec" ? ["olean"] : ["olean", "c"]) {
+    const data = await readProjectFile(output, `module.${suffix}`, 32 * 1024 * 1024);
+    await Bun.write(join(workspace.root, `${base}.${suffix}`), data);
+  }
+};
 
-[[lean_lib]]
-name = "Impl"
-globs = ["Impl.+"]
-`;
-
-const withoutTraces = ({ stdout, stderr }: Finished) =>
-  `${stdout}${stderr}`
-    .split("\n")
-    .filter((line) => !line.startsWith("trace: "))
-    .join("\n");
-
-/** Holds the specs only. Implementations are added one at a time, when they are about to be checked. */
 export const prepareWorkspace = async ({ config, workDir }: { config: Config; workDir: string }): Promise<Workspace> => {
   const root = join(workDir, "lean");
   await mkdir(root, { recursive: true });
-  await Bun.write(join(root, "lakefile.toml"), lakefile);
-  await Bun.write(join(root, "lean-toolchain"), `${config.lean.toolchain}\n`);
-
-  for (const module of config.modules) {
-    if (!(await Bun.file(module.spec).exists())) throw new Rejected(`There is no spec: ${shown(module.spec)} does not exist`);
-    await Bun.write(join(root, "Spec", `${module.name}.lean`), await Bun.file(module.spec).text());
-  }
-
+  const prefix = leanPrefix(config.lean.toolchain);
   const copies = config.modules.flatMap((module): [string, string][] => [
     [`Spec/${module.name}.lean`, shown(module.spec)],
     [`Impl/${module.name}.lean`, shown(module.impl)],
   ]);
   const readable = (leanOutput: string) =>
     copies.reduce((text, [copy, original]) => text.replaceAll(join(root, copy), original).replaceAll(copy, original), leanOutput);
-
-  const built = await run({ command: ["lake", "build", "Spec"], cwd: root });
-  if (!built.ok) throw new Rejected(readable(`The spec does not compile\n${withoutTraces(built)}`.trim()));
-  return { root, project: config.root, readable };
+  const workspace = { root, project: config.root, prefix, readable };
+  for (const module of config.modules) {
+    await Bun.write(join(root, "Spec", `${module.name}.lean`), await Bun.file(module.spec).text());
+  }
+  const specs = new Map(config.modules.map((module) => [join(root, "Spec", `${module.name}.olean`), module]));
+  const building = new Set<ModuleConfig>();
+  const buildSpec = async (module: ModuleConfig) => {
+    if (building.has(module)) throw new Rejected(`Circular spec dependency at ${module.name}`);
+    building.add(module);
+    if (config.modules.length > 1) {
+      const deps = await run(leanTask(workspace, ["--deps", `Spec/${module.name}.lean`]));
+      if (!deps.ok) throw new Rejected(workspace.readable(untagged(deps)));
+      for (const path of deps.stdout.split("\n")) {
+        const dependency = specs.get(path);
+        if (dependency) await buildSpec(dependency);
+      }
+    }
+    await compile({ module, workspace, kind: "Spec" });
+    specs.delete(join(root, "Spec", `${module.name}.olean`));
+    building.delete(module);
+  };
+  for (const module of specs.values()) await buildSpec(module);
+  return workspace;
 };
 
 export const addImplementation = async ({ module, workspace }: { module: ModuleConfig; workspace: Workspace }) => {
@@ -67,12 +80,10 @@ export const addImplementation = async ({ module, workspace }: { module: ModuleC
   await Bun.write(join(workspace.root, "Impl", `${module.name}.lean`), await Bun.file(module.impl).text());
 
   const parsed = await runScript({ module, workspace, name: "Preflight", script: preflight, withImpl: false });
-  if (!parsed.ok) throw new Rejected(workspace.readable(untagged(parsed)));
-  const built = await run({ command: ["lake", "build", `Impl.${module.name}`], cwd: workspace.root });
-  if (!built.ok) throw new Rejected(workspace.readable(`The implementation does not compile\n${withoutTraces(built)}`.trim()));
+  if (!parsed.ok || !parsed.stdout.split("\n").includes("SURETY-PREFLIGHT")) throw new Rejected(workspace.readable(untagged(parsed)));
+  await compile({ module, workspace, kind: "Impl" });
 };
 
-/** Runs one of Surety's own Lean scripts against a module. `withImpl` decides whether the agent's file is in scope. */
 export const runScript = async ({
   module,
   workspace,
@@ -90,10 +101,9 @@ export const runScript = async ({
   const imports = [`import Spec.${module.name}`, ...(withImpl ? [`import Impl.${module.name}`] : [])];
   const names = [`def suretyModule : Lean.Name := \`${module.name}`, `def suretyPrefix : String := "${module.name.toLowerCase()}"`];
   await Bun.write(file, ["import Lean", ...imports, "", ...names, script].join("\n"));
-  return run({ command: ["lake", "env", "lean", file], cwd: workspace.root });
+  return run(leanTask(workspace, [file]));
 };
 
-/** Surety's Lean scripts report through lines that start with a tag and carry JSON. */
 export const tagged = <T>(output: string, tag: string): T[] =>
   output
     .split("\n")

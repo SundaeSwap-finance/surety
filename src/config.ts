@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import { projectPath, shown } from "./paths";
+import { projectPath, readProjectFile, shown } from "./paths";
 import { Rejected } from "./run";
 
 /** Surety's convention: anything a person owns has a name starting with `h.`, so one pair of deny rules protects all of it. */
@@ -24,10 +24,9 @@ export type ScreenConfig = {
   runs: number;
 };
 
-/** Where the agent builds the site, and how a person says it is built. The stack inside is the agent's choice. */
 export type SiteConfig = {
   folder: string;
-  build: string;
+  entries: string[];
   output: string;
 };
 
@@ -48,7 +47,7 @@ type RawConfig = {
   generated: string;
   logic: { specs: string; impl: string; samples?: number };
   screens?: { specs: string; runs?: number };
-  site?: { folder: string; build: string; output: string };
+  site?: { folder: string; entries: string[] };
 };
 
 const filesIn = async (directory: string, extensions: string[]): Promise<string[]> => {
@@ -74,11 +73,32 @@ const positiveCount = (value: number, key: string) => {
   return value;
 };
 
-export const loadConfig = async (path: string): Promise<Config> => {
+export const loadConfig = async (path: string, source?: Buffer): Promise<Config> => {
   const file = resolve(path);
   const root = dirname(file);
-  const raw = Bun.TOML.parse(await Bun.file(await projectPath(root, file)).text()) as RawConfig;
-  const folder = (value: string | undefined, key: string) => projectPath(root, required(value, key));
+  const raw = Bun.TOML.parse((source ?? (await readProjectFile(root, file))).toString()) as RawConfig;
+  const keys = (value: object, allowed: string[]) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Rejected("Expected a config table");
+    for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Rejected(`Unexpected config key ${key}`);
+  };
+  keys(raw, ["toolchain", "generated", "logic", "screens", "site"]);
+  keys(raw.logic, ["specs", "impl", "samples"]);
+  if (raw.screens !== undefined) keys(raw.screens, ["specs", "runs"]);
+  if (raw.site !== undefined) {
+    if (raw.site && typeof raw.site === "object" && Object.hasOwn(raw.site, "build")) {
+      throw new Rejected(
+        "Surety cannot run project build commands. Set site.folder to the HTML source directory and list its pages in site.entries.",
+      );
+    }
+    keys(raw.site, ["folder", "entries"]);
+  }
+  const folder = (value: string | undefined, key: string) => {
+    const path = required(value, key);
+    if (!path.split("/").every((part) => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(part))) {
+      throw new Rejected(`${key} must be a simple project-relative path`);
+    }
+    return projectPath(root, path);
+  };
   const specsFolder = async (value: string | undefined, key: string) => {
     const directory = await folder(value, key);
     if (!ownedByPerson(relative(root, directory))) {
@@ -98,14 +118,20 @@ export const loadConfig = async (path: string): Promise<Config> => {
   }
   const logicSpecs = await specsFolder(raw.logic?.specs, "logic.specs");
   const impl = await folder(raw.logic?.impl, "logic.impl");
-  if (raw.screens !== undefined && raw.site === undefined) {
-    throw new Rejected(
-      `${shown(file)} has [screens] but no [site]. Add a [site] section with folder, build and output, so Surety can build the site and check it.`,
-    );
+  if ((raw.screens !== undefined) !== (raw.site !== undefined)) {
+    throw new Rejected(`${shown(file)} must specify both [screens] and [site] or neither.`);
   }
 
   const specs = await filesIn(logicSpecs, [".lean"]);
   const names = new Set<string>();
+  const separate = (paths: string[]) => {
+    const all = paths.map((path) => relative(root, path).toLowerCase() + "/");
+    if (all.some((path, i) => all.some((other, j) => i !== j && path.startsWith(other)))) {
+      throw new Rejected("Keep specs, implementation, generated files and site in separate directories");
+    }
+  };
+  if (ownedByPerson(relative(root, impl).toLowerCase())) throw new Rejected("logic.impl cannot be person-owned");
+  separate([logicSpecs, impl, generated]);
   for (const spec of specs) {
     const name = nameOf(spec);
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Rejected(`Invalid Lean module name: ${name}`);
@@ -116,20 +142,31 @@ export const loadConfig = async (path: string): Promise<Config> => {
   let site: SiteConfig | undefined;
   if (raw.site !== undefined) {
     const directory = await folder(raw.site.folder, "site.folder");
-    site = {
-      folder: directory,
-      build: required(raw.site.build, "site.build"),
-      output: await projectPath(root, resolve(directory, required(raw.site.output, "site.output"))),
-    };
+    if (ownedByPerson(relative(root, directory).toLowerCase())) throw new Rejected("site.folder cannot be person-owned");
+    const entries = raw.site.entries;
+    if (
+      !Array.isArray(entries) ||
+      !entries.length ||
+      entries.some((entry) => typeof entry !== "string" || !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.html$/.test(entry))
+    ) {
+      throw new Rejected("site.entries must list HTML files in the site folder");
+    }
+    site = { folder: directory, entries, output: join(directory, "dist") };
   }
   const screens: ScreenConfig[] = [];
   if (raw.screens !== undefined) {
     const directory = await specsFolder(raw.screens.specs, "screens.specs");
+    separate([logicSpecs, impl, generated, directory, site!.folder]);
+    const seen = new Set<string>();
     for (const contract of await filesIn(directory, [".ts", ".tsx"])) {
+      const key = nameOf(contract).toLowerCase();
+      if (!/^[a-z0-9_-]+$/.test(key) || seen.has(key)) throw new Rejected(`Invalid or duplicate screen name: ${contract}`);
+      seen.add(key);
       screens.push({ name: nameOf(contract), contract: join(directory, contract), runs });
     }
   }
 
+  if (samples > 100_000 || runs > 10_000) throw new Rejected("Too many samples or screen runs");
   return {
     root,
     lean: { toolchain, samples },
