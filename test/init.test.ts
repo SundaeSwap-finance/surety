@@ -2,12 +2,11 @@ import { afterEach, beforeAll, expect, test } from "bun:test";
 import { chmod, cp, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { configName, loadConfig } from "../src/config";
-import { bundleScreen, cleanProjects, temporaryProject } from "./project";
+import { buildCli, cleanProjects, cli, temporaryProject } from "./project";
 
-beforeAll(bundleScreen);
+beforeAll(buildCli, 120_000);
 afterEach(cleanProjects);
 
-const cli = join(import.meta.dir, "..", "src", "cli.ts");
 const fixture = join(import.meta.dir, "fixture");
 const toolchain = "leanprover/lean4:v4.36.0";
 
@@ -21,7 +20,7 @@ const host = (root: string) => ({
 
 const interactive = async (cwd: string, ...answers: string[]) => {
   let output = "";
-  const child = Bun.spawn([process.execPath, cli, "init"], {
+  const child = Bun.spawn([cli, "init"], {
     cwd,
     env: { ...host(cwd), TERM: "dumb" },
     terminal: { data: (_, bytes) => (output += new TextDecoder().decode(bytes)) },
@@ -34,9 +33,9 @@ const interactive = async (cwd: string, ...answers: string[]) => {
 };
 
 const run = async (cwd: string, ...args: string[]) => {
-  const child = Bun.spawn([process.execPath, cli, ...args], {
+  const child = Bun.spawn([cli, ...args], {
     cwd,
-    env: args[0] === "check" ? { ...host(cwd), PATH: host(cwd).PATH + ":/usr/bin:/bin" } : host(cwd),
+    env: host(cwd),
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -61,25 +60,25 @@ test("setup retries an invalid choice and offers only the Lean dependencies", as
   expect(config.site).toBeUndefined();
 });
 
-test("screen-only setup offers Bun and checks a real page with no Lean tools or bindings", async () => {
+test("screen-only setup checks a real page without host tools or bindings", async () => {
   const root = await temporaryProject();
   const { code, output } = await interactive(root, "2", "");
   expect(code, output).toBe(0);
-  expect(output).toContain("Install Bun");
+  expect(output).not.toContain("Install Bun");
   expect(output).not.toContain("Install Elan");
   const path = join(root, configName);
   const source = await Bun.file(path).text();
   expect(source).not.toContain("[logic]");
   expect(source).not.toContain("toolchain");
   await expect(loadConfig(path)).rejects.toThrow("No .ts or .tsx");
-  await Bun.write(path, source.replace("[screens]", "[screens]\nruns = 1").replace("bun install && bun run build", "true"));
+  await Bun.write(path, source.replace("[screens]", "[screens]\nruns = 1").replace("index.html", "status.html"));
   await cp(join(fixture, "h.specs/screens/status.ts"), join(root, "h.specs/screens/status.ts"));
-  await cp(join(fixture, "site/status.html"), join(root, "site/dist/status.html"));
+  await cp(join(fixture, "site/status.html"), join(root, "site/status.html"));
   const result = await run(root, "check");
   expect(result.code, result.output).toBe(0);
-  expect(result.output).toContain("PASS  status screen");
+  expect(result.output).toContain("OK  status screen");
   expect(result.output).not.toContain(" prove ");
-  await Bun.write(join(root, "site/dist/status.html"), '<output data-testid="form-status">Wrong</output>');
+  await Bun.write(join(root, "site/status.html"), '<output data-testid="form-status">Wrong</output>');
   expect((await run(root, "check")).code).toBe(1);
 });
 
@@ -100,7 +99,7 @@ test("noninteractive init defaults to both and never installs, and --verify sele
 
 test("init inspects existing settings without running the build or asking to replace the config", async () => {
   const root = await temporaryProject();
-  const source = 'generated = "gen"\n[screens]\nspecs = "h.custom"\n[site]\nfolder = "."\nbuild = "echo built > built"\noutput = "dist"\n';
+  const source = 'generated = "gen"\n[screens]\nspecs = "h.custom"\n[site]\nfolder = "site"\nentries = ["index.html"]\n';
   await Bun.write(join(root, configName), source);
   await Bun.write(join(root, "h.custom/page.tsx"), "throw new Error('do not import during init')");
   const { code, output } = await interactive(root);
@@ -118,46 +117,41 @@ const executable = async (root: string, name: string, body: string, bin = host(r
   await chmod(file, 0o755);
 };
 
-test("setup uses standalone tools on PATH before looking in user installation directories", async () => {
+test("standalone tools on PATH cannot replace the verifier's pinned toolchain", async () => {
   const root = await temporaryProject();
-  for (const name of ["lean", "lake", "bun"]) await executable(root, name, "exit 0");
-  await executable(root, "elan", "exit 1", join(host(root).ELAN_HOME, "bin"));
-  await executable(root, "bun", "exit 1", join(host(root).BUN_INSTALL, "bin"));
-  const setup = await interactive(root, "both");
+  for (const name of ["lean", "lake", "bun"]) await executable(root, name, 'echo invoked > "$HOME/used"');
+  const setup = await interactive(root, "both", "no");
   expect(setup.code, setup.output).toBe(0);
-  expect(setup.output).not.toContain("[y/N]");
-  const install = await run(root, "install");
-  expect(install.code, install.output).toBe(0);
-  for (const name of ["lean", "lake", "bun"]) expect(install.output).toContain(join(host(root).PATH, name));
+  expect(setup.output).toContain("Install Elan");
+  expect(await Bun.file(join(host(root).HOME, "used")).exists()).toBe(false);
 });
 
-test("the site build reuses Bun in BUN_INSTALL until a PATH entry takes precedence", async () => {
+test("the site build uses the embedded Bun runtime even with host overrides", async () => {
   const root = await temporaryProject();
-  await executable(root, "bun", 'echo fallback > "$HOME/used"', join(host(root).BUN_INSTALL, "bin"));
+  for (const bin of [host(root).PATH, join(host(root).BUN_INSTALL, "bin")]) {
+    await executable(root, "bun", 'echo invoked > "$HOME/used"; exit 1', bin);
+  }
   const setup = await interactive(root, "screen");
   expect(setup.code, setup.output).toBe(0);
   expect(setup.output).not.toContain("[y/N]");
   const path = join(root, configName);
-  await Bun.write(path, (await Bun.file(path).text()).replace("[screens]", "[screens]\nruns = 1"));
+  const source = await Bun.file(path).text();
+  await Bun.write(path, source.replace("[screens]", "[screens]\nruns = 1").replace("index.html", "status.html"));
   await cp(join(fixture, "h.specs/screens/status.ts"), join(root, "h.specs/screens/status.ts"));
-  await cp(join(fixture, "site/status.html"), join(root, "site/dist/status.html"));
-  for (const source of ["fallback", "path"]) {
-    if (source === "path") await executable(root, "bun", 'echo path > "$HOME/used"');
-    const checked = await run(root, "check");
-    expect(checked.code, checked.output).toBe(0);
-    expect(await Bun.file(join(host(root).HOME, "used")).text()).toBe(source + "\n");
-  }
+  await cp(join(fixture, "site/status.html"), join(root, "site/status.html"));
+  const checked = await run(root, "check");
+  expect(checked.code, checked.output).toBe(0);
+  expect(await Bun.file(join(host(root).HOME, "used")).exists()).toBe(false);
 });
 
 const withElan = async () => {
   const root = await temporaryProject();
   await executable(root, "elan", `
-    case "$2" in
-      list) if [ -f "$HOME/installed" ]; then echo "${toolchain} (default)"; fi ;;
-      install) echo "$*" > "$HOME/installed" ;;
-      *) exit 1 ;;
-    esac`);
-  for (const name of ["lean", "lake", "bun"]) await executable(root, name, "exit 1");
+    [ "$2" = install ] || exit 1
+    echo "$*" >> "$HOME/installed"
+    bin="$ELAN_HOME/toolchains/leanprover--lean4---v4.36.0/bin"
+    /bin/mkdir -p "$bin"
+    echo installed > "$bin/lean"`);
   return root;
 };
 
@@ -165,48 +159,45 @@ test("install sets up the host without initializing the directory and skips inst
   const root = await withElan();
   const screen = await run(root, "install", "--verify", "screen");
   expect(screen.code, screen.output).toBe(0);
-  expect(screen.output).toContain("Found Bun");
   expect(await readdir(root)).toEqual(["host"]);
   expect(await Bun.file(join(root, "host", "installed")).exists()).toBe(false);
 
   const first = await run(root, "install");
   expect(first.code, first.output).toBe(0);
-  expect(first.output).toContain("Found Bun");
   expect(await Bun.file(join(root, "host", "installed")).text()).toBe(`toolchain install ${toolchain}\n`);
   const second = await run(root, "install");
   expect(second.code, second.output).toBe(0);
-  expect(second.output).toContain("Found Lean and Lake");
+  expect(await Bun.file(join(root, "host", "installed")).text()).toBe(`toolchain install ${toolchain}\n`);
   expect((await readdir(root)).sort()).toEqual(["host"]);
 });
 
-test("install uses the configured build and never runs it", async () => {
+test("install rejects project build commands without running them", async () => {
   const root = await withElan();
   const source = 'generated = "gen"\n[screens]\nspecs = "h.pages"\n[site]\nfolder = "."\nbuild = "echo built > built"\noutput = "dist"\n';
   await Bun.write(join(root, configName), source);
   const result = await run(root, "install");
-  expect(result.code, result.output).toBe(0);
-  expect(result.output).not.toContain("Found Bun");
+  expect(result.code, result.output).toBe(1);
+  expect(result.output).toContain("cannot run project build commands");
   expect(await Bun.file(join(root, "host", "installed")).exists()).toBe(false);
   expect((await readdir(root)).sort()).toEqual([configName, "host"]);
   expect(await Bun.file(join(root, configName)).text()).toBe(source);
 });
 
-test("install recognizes a shortened Lean version and leaves custom toolchains to the user", async () => {
+test("install only sets up the toolchain used by isolated checks", async () => {
   const root = await withElan();
   const path = join(root, configName);
   const config = (toolchain: string) =>
     `toolchain = "${toolchain}"\ngenerated = "generated"\n[logic]\nspecs = "h.logic"\nimpl = "impl"\n`;
+  for (const unsupported of ["leanprover/lean4:v4.34.0", "someone/other:branch"]) {
+    await Bun.write(path, config(unsupported));
+    const custom = await run(root, "install");
+    expect(custom.code).toBe(1);
+    expect(await Bun.file(join(root, "host", "installed")).exists()).toBe(false);
+  }
   await Bun.write(path, config("4.36.0"));
-  const result = await run(root, "install");
-  expect(result.code, result.output).toBe(0);
-  expect(result.output).not.toContain("Found Bun");
-  const installed = join(root, "host", "installed");
-  expect(await Bun.file(installed).text()).toBe("toolchain install 4.36.0\n");
-  await Bun.write(path, config("someone/other:branch"));
-  const custom = await run(root, "install");
-  expect(custom.code).toBe(1);
-  expect(custom.output).toContain("custom toolchain");
-  expect(await Bun.file(installed).text()).toBe("toolchain install 4.36.0\n");
+  const pinned = await run(root, "install");
+  expect(pinned.code, pinned.output).toBe(0);
+  expect(await Bun.file(join(root, "host", "installed")).text()).toBe(`toolchain install ${toolchain}\n`);
 });
 
 test("Elan installs the pinned toolchain only on consent and skips it on rerun", async () => {
@@ -242,7 +233,7 @@ test("a project cannot silently disable all checks", async () => {
 /** Send keys only once the prompt has entered raw mode and displayed its choices. */
 const terminalRun = async (cwd: string, args: string[], steps: [string, string][] = [], noColor = false) => {
   let output = "";
-  const child = Bun.spawn([process.execPath, cli, ...args], {
+  const child = Bun.spawn([cli, ...args], {
     cwd,
     env: { ...host(cwd), TERM: "xterm-256color", ...(noColor && { NO_COLOR: "1" }) },
     terminal: {
@@ -259,12 +250,12 @@ const terminalRun = async (cwd: string, args: string[], steps: [string, string][
   return { code, output, plain: Bun.stripANSI(output) };
 };
 
-test("arrow keys choose screen verification and Enter skips installation by default", async () => {
+test("arrow keys choose screen verification without host dependencies", async () => {
   const root = await temporaryProject();
-  const result = await terminalRun(root, ["init"], [["to navigate", "\x1b[A\r"], ["No, skip", "\r"]]);
+  const result = await terminalRun(root, ["init"], [["to navigate", "\x1b[A\r"]]);
   expect(result.code, result.plain).toBe(0);
   expect(result.plain).toContain("Screen contracts");
-  expect(result.plain).toContain("Install Bun");
+  expect(result.plain).not.toContain("Install Bun");
   expect(result.plain).not.toContain("Install Elan");
   const source = await Bun.file(join(root, configName)).text();
   expect(source).toContain("[screens]");

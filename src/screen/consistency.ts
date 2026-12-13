@@ -41,8 +41,8 @@ export const checkContract = async ({ screen }: { screen: ScreenConfig }): Promi
   const contract = await loadContract(screen.contract);
   keysOnly(contract, ["page", "elements", "onOpen", "always", "intents"], "screen");
   const { elements, intents = {}, always = {}, page, onOpen } = contract;
-  if (page !== undefined && (typeof page !== "string" || !/^\/(?![\/\\])/.test(page))) {
-    throw new Rejected("The page must be a local path starting with /");
+  if (page !== undefined && (typeof page !== "string" || !/^\/(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.html)?$/.test(page))) {
+    throw new Rejected("Use / or a local HTML page such as /status.html");
   }
   checkElements(elements);
   if (!isRecord(always) || !isRecord(intents)) throw new Rejected("always and intents must contain named rules");

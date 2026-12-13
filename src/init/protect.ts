@@ -1,4 +1,4 @@
-import { projectPath, writeProjectFile } from "../paths";
+import { projectPath, readProjectFile, writeProjectFile } from "../paths";
 import { join } from "node:path";
 
 export const settingsFile = join(".claude", "settings.json");
@@ -16,7 +16,7 @@ export const protect = async (directory: string): Promise<"wrote" | "added to" |
   let settings: Settings = {};
   if (existed) {
     try {
-      settings = JSON.parse(await file.text()) as Settings;
+      settings = JSON.parse((await readProjectFile(directory, settingsFile)).toString()) as Settings;
     } catch {
       return "skipped";
     }

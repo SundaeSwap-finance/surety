@@ -1,8 +1,9 @@
+import { runWorker } from "../worker";
 import { join } from "node:path";
 import type { Boundary, ExportSignature } from "../boundary";
 import type { Config, ModuleConfig } from "../config";
 import { Rejected, runOrReject } from "../run";
-import type { Workspace } from "./workspace";
+import { leanTask, type Workspace } from "./workspace";
 import sampler from "./sampler.lean" with { type: "text" };
 
 const tag = "SURETY-SAMPLE";
@@ -21,8 +22,6 @@ const samplingLoop = (
     `    IO.println s!"${tag} ${symbol} ${names.map((name) => `{${name}}`).join(" ")} {${module.name}.verified.${field} ${names.join(" ")}}"`,
   ].join("\n");
 };
-
-type WasmFunction = (...args: bigint[]) => bigint;
 
 export const matchWasm = async ({
   config,
@@ -44,32 +43,17 @@ export const matchWasm = async ({
   await Bun.write(file, [`import Spec.${module.name}\nimport Impl.${module.name}\n`, sampler, ...loops].join("\n"));
 
   const output = await runOrReject({
-    command: ["lake", "env", "lean", file],
-    cwd: workspace.root,
+    ...leanTask(workspace, [file]),
     failure: "Lean could not evaluate the exported functions",
   });
-  const { instance } = await WebAssembly.instantiate(wasm);
-  const remaining = new Map(boundary.exports.map(({ symbol, params }) => [symbol, { arity: params.length, count: samples }]));
-  const lines = output.split("\n").filter((line) => line.startsWith(`${tag} `));
-  for (const line of lines) {
-    const [symbol, ...numbers] = line.slice(tag.length + 1).split(" ");
-    const target = remaining.get(symbol);
-    if (
-      !target ||
-      target.count === 0 ||
-      numbers.length !== target.arity + 1 ||
-      numbers.some((n) => !/^\d+$/.test(n) || BigInt(n) >= 1n << 64n)
-    ) {
-      throw new Rejected(`Unexpected Lean sample: ${line}`);
-    }
-    target.count--;
-    const expected = numbers.pop()!;
-    const actual = BigInt.asUintN(64, (instance.exports[symbol] as WasmFunction)(...numbers.map(BigInt))).toString();
-    if (actual !== expected) {
-      throw new Rejected(`${symbol}(${numbers.join(", ")}) is ${expected} in the proven code but ${actual} in the WASM (seed ${seed})`);
-    }
-  }
-  if (lines.length !== samples * boundary.exports.length)
-    throw new Rejected(`Expected ${samples * boundary.exports.length} samples from Lean, got ${lines.length}`);
-  return { compared: lines.length };
+  const result = await runWorker(workspace.root, {
+    kind: "match",
+    boundary,
+    output,
+    samples,
+    seed: String(seed),
+    wasm: Buffer.from(wasm).toString("base64"),
+  });
+  if (result.compared !== samples * boundary.exports.length) throw new Rejected("Incomplete WASM comparison");
+  return result;
 };

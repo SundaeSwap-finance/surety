@@ -1,8 +1,9 @@
 import { statSync } from "node:fs";
 import { basename, relative } from "node:path";
-import { projectPath, writeProjectFile } from "../paths";
+import { projectPath, readProjectFile, writeProjectFile } from "../paths";
 import { configName, inspectProject } from "../config";
 import { checkDependencies } from "../install";
+import { printable } from "../report";
 import { protect, settingsFile } from "./protect";
 import { color, command, finish, line, section, start, terminal } from "../terminal";
 import { chooseVerification, starterConfig, type Verification } from "./questions";
@@ -18,7 +19,7 @@ const reference = `## Surety\n\nSurety checks this repository. Read \`${rulesNam
  * (the config, the rest of AGENTS.md, other Claude Code settings) is replaced.
  */
 export const init = async (directory: string, verify?: Verification) => {
-  start("Setup", basename(directory));
+  start("Setup", printable(basename(directory)));
   const report = (action: string, file: string) => {
     const tone = action === "needed" || action === "skipped" ? color.yellow : action === "kept" ? color.dim : color.green;
     line(`${tone(action.padEnd(9))} ${file}`);
@@ -29,7 +30,7 @@ export const init = async (directory: string, verify?: Verification) => {
   );
   const config = Bun.file(configPath);
   const existing = await config.exists();
-  const source = existing ? await config.text() : starterConfig(verify ?? (await chooseVerification()));
+  const source = existing ? (await readProjectFile(directory, configPath)).toString() : starterConfig(verify ?? (await chooseVerification()));
   const project = await inspectProject(configPath, source);
   const { logic, screens, site } = project;
   const mode = logic && screens ? "both" : logic ? "lean" : "screen";
@@ -66,7 +67,7 @@ export const init = async (directory: string, verify?: Verification) => {
   report("wrote", rulesName);
 
   const agents = Bun.file(agentsPath);
-  const written = (await agents.exists()) ? await agents.text() : undefined;
+  const written = (await agents.exists()) ? (await readProjectFile(directory, agentsPath)).toString() : undefined;
   if (written?.includes(rulesName)) {
     report("kept", agentsFile);
   } else if (written === undefined) {

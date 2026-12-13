@@ -39,7 +39,8 @@ export const load${moduleName} = async (wasm: BufferSource): Promise<${moduleNam
     const values = names.map((name) => args[name]);
     if (values.some((value) => typeof value !== "bigint")) throw new TypeError(\`\${symbol} needs \${names.join(", ")}\`);
     if (values.some((value) => value < 0n || value >= U64)) throw new RangeError(\`\${symbol} takes 64 bit unsigned integers\`);
-    return BigInt.asUintN(64, (instance.exports[symbol] as WasmFunction)(...values));
+    const result = (instance.exports[symbol] as WasmFunction)(...values);
+    return result < 0n ? result + U64 : result;
   };
 
   return Object.fromEntries(

@@ -8,20 +8,27 @@ export const temporaryProject = async () => {
   projects.push(project);
   return project;
 };
+let cache: string | undefined;
+export const cacheHome = async () => (cache ??= await temporaryProject());
+
 export const cleanProjects = async () => {
+  cache = undefined;
   await Promise.all(projects.splice(0).map((project) => rm(project, { recursive: true, force: true })));
 };
 
-export const bundleScreen = async () => {
-  const bundle = Bun.spawn(["bun", "run", "bundle:screen"], { cwd: join(import.meta.dir, ".."), stdout: "ignore" });
-  if ((await bundle.exited) !== 0) throw new Error("Screen bundling failed");
+const build = async () => {
+  const bundle = Bun.spawn(["bun", "run", "build"], { cwd: join(import.meta.dir, ".."), stdout: "ignore" });
+  if ((await bundle.exited) !== 0) throw new Error("CLI build failed");
 };
 
-export const runCheck = async (project: string, ...args: string[]) => {
-  const cli = join(import.meta.dir, "..", "src", "cli.ts");
-  const run = Bun.spawn([process.execPath, cli, "check", ...args], {
+let built: Promise<void> | undefined;
+export const buildCli = () => (built ??= build());
+
+export const cli = join(import.meta.dir, "..", "dist", "surety");
+export const runCli = async (project: string, ...args: string[]) => {
+  const run = Bun.spawn([cli, ...args], {
     cwd: project,
-    env: { ...process.env, XDG_CACHE_HOME: join(project, ".cache") },
+    env: { ...process.env, XDG_CACHE_HOME: await cacheHome() },
     stdout: "pipe",
     stderr: "pipe",
   });

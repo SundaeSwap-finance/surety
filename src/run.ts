@@ -1,32 +1,45 @@
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
-
-// Use the same search order during setup and verification. A fresh install can
-// live in the user's tool directory before the shell has reloaded its profile.
-const hostPath = [
-  process.env.PATH,
-  join(process.env.ELAN_HOME || join(homedir(), ".elan"), "bin"),
-  join(process.env.BUN_INSTALL || join(homedir(), ".bun"), "bin"),
-].filter(Boolean).join(delimiter);
-
-export const findTool = (name: string) => Bun.which(name, { PATH: hostPath });
+import { isolate, type Task } from "./sandbox";
 
 export type Finished = { ok: boolean; stdout: string; stderr: string };
-
-export const run = async ({ command, cwd }: { command: string[]; cwd: string }): Promise<Finished> => {
-  const child = Bun.spawn(command, { cwd, env: { ...process.env, PATH: hostPath }, stdout: "pipe", stderr: "pipe" });
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  return { ok: code === 0, stdout, stderr };
-};
-
-/** Thrown when a stage's claim does not hold. The message is shown to whoever ran the check. */
 export class Rejected extends Error {}
 
-export const runOrReject = async (step: { command: string[]; cwd: string; failure: string }): Promise<string> => {
+const maxOutput = 16 * 1024 * 1024;
+
+export const run = async (task: Task): Promise<Finished> => {
+  const { command, cwd, env } = isolate(task);
+  const child = Bun.spawn(command, { cwd, env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const timeout = task.timeout ?? 60_000;
+  let remaining = maxOutput;
+  const read = async (stream: ReadableStream<Uint8Array>) => {
+    const chunks: Uint8Array[] = [];
+    const reader = stream.getReader();
+    for (;;) {
+      const { done, value: bytes } = await reader.read();
+      if (done) break;
+      remaining -= bytes.byteLength;
+      if (remaining < 0) throw new Rejected("Excessive subprocess output");
+      chunks.push(bytes);
+    }
+    return Buffer.concat(chunks).toString();
+  };
+  let timer: Timer | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Rejected(`Check timed out after ${timeout / 1000} seconds`)), timeout);
+  });
+  try {
+    const [stdout, stderr, code] = await Promise.race([Promise.all([read(child.stdout), read(child.stderr), child.exited]), deadline]);
+    return { ok: code === 0, stdout, stderr };
+  } finally {
+    clearTimeout(timer);
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await child.exited;
+  }
+};
+
+export const runOrReject = async (step: Task & { failure: string }): Promise<string> => {
   const { ok, stdout, stderr } = await run(step);
   if (!ok) throw new Rejected(`${step.failure}\n${stdout}${stderr}`.trim());
   return stdout;
 };
 
-/** The compiled binary carries its own Bun, so it never depends on the one installed in the project. */
-export const ownBun = { command: process.execPath, env: { BUN_BE_BUN: "1" } };
+export const ownBun = [process.execPath, "--no-env-file", "--no-install"];

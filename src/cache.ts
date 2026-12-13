@@ -1,11 +1,11 @@
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
-import { projectPath, writeProjectFile } from "./paths";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { commandPath, readProjectFile, writeProjectFile } from "./paths";
 
 export const fingerprint = (inputs: unknown) => Bun.SHA256.hash(JSON.stringify(inputs), "hex");
 
-export const fileDigest = async (path: string) => {
+const fileDigest = async (path: string) => {
   const hash = new Bun.SHA256();
   const stream = Bun.file(path).stream();
   await stream.pipeTo(new WritableStream({ write: (chunk) => { hash.update(chunk); } }));
@@ -17,7 +17,7 @@ export const fileDigest = async (path: string) => {
 const verifier = async () => {
   if (Bun.embeddedFiles.length) return fileDigest(process.execPath);
   const cwd = dirname(import.meta.dir);
-  const files = ["bun.lock", "build/screen-child.js", "build/screen-protocol.txt"];
+  const files = ["bun.lock", "build/worker.js", "build/screen-protocol.txt", "build/generated/gate.ts", "build/generated/gate.wasm"];
   for await (const file of new Bun.Glob("src/**/*").scan({ cwd, onlyFiles: true })) files.push(file);
   const inputs = await Promise.all(files.sort().map(async (file) => [file, await fileDigest(join(cwd, file))]));
   return fingerprint([Bun.revision, process.platform, process.arch, inputs]);
@@ -30,13 +30,17 @@ type Entry = { key: string; value: unknown };
 export const openCache = async (configPath: string, refresh: boolean) => {
   const custom = process.env.XDG_CACHE_HOME;
   const base = custom && isAbsolute(custom) ? custom : join(homedir(), ".cache");
-  const directory = join(base, "surety");
+  const directory = await commandPath(join(base, "surety")).catch(() => undefined);
+  if (!directory) return;
+  const local = relative(dirname(configPath), directory);
+  if (local !== ".." && !local.startsWith(`..${sep}`)) return;
   const path = join(directory, fingerprint(configPath) + ".json");
   const version = await verifier().catch(() => undefined);
+  if (!version) return;
   let entries = new Map<string, Entry>();
-  if (version && !refresh) {
+  if (!refresh) {
     try {
-      const { checksum, results } = await Bun.file(await projectPath(base, path)).json();
+      const { checksum, results } = JSON.parse((await readProjectFile(directory, path, 64 * 1024 * 1024)).toString());
       if (checksum === fingerprint([version, results])) entries = new Map(results);
     } catch {
       // Cold cache.
@@ -54,11 +58,10 @@ export const openCache = async (configPath: string, refresh: boolean) => {
       };
     },
     async flush() {
-      if (!version) return;
       const results = [...entries];
       const checksum = fingerprint([version, results]);
       try {
-        await mkdir(await projectPath(base, directory), { recursive: true, mode: 0o700 });
+        await mkdir(directory, { recursive: true, mode: 0o700 });
         await writeProjectFile(directory, path, JSON.stringify({ checksum, results }));
       } catch {
         // A read-only cache directory is fine.
@@ -67,4 +70,4 @@ export const openCache = async (configPath: string, refresh: boolean) => {
   };
 };
 
-export type Cache = Awaited<ReturnType<typeof openCache>>;
+export type Cache = NonNullable<Awaited<ReturnType<typeof openCache>>>;

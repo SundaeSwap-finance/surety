@@ -8,10 +8,10 @@ export const errorColor = pc.createColors(Boolean(process.stderr.isTTY && proces
 
 /** Color the tokens in Surety command examples without changing their spacing. */
 export const command = (example: string) =>
-  example.replace(/surety\b|--[\w-]+|\b(?:init|check|install|lean|screen|both)\b|<[^>]+>|[\w./-]+\.toml/g, (token) => {
+  example.replace(/surety\b|--[\w-]+|\b(?:init|check|install|pin|coverage|validate|lean|screen|both)\b|<[^>]+>|[\w./-]+\.toml/g, (token) => {
     if (token === "surety") return color.bold(token);
     if (token.startsWith("--")) return color.magenta(token);
-    if (["init", "check", "install"].includes(token)) return color.cyan(token);
+    if (["init", "check", "install", "pin", "coverage", "validate"].includes(token)) return color.cyan(token);
     return color.yellow(token);
   });
 

@@ -1,15 +1,13 @@
-import { readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Boundary } from "../boundary";
 import type { ModuleConfig } from "../config";
+import { readProjectFile } from "../paths";
 import { runOrReject } from "../run";
 import type { Workspace } from "./workspace";
 
 const toolchain = async (workspace: Workspace) => {
-  const prefix = (await runOrReject({ command: ["lean", "--print-prefix"], cwd: workspace.root, failure: "No Lean toolchain" }))
-    .trim()
-    .split("\n")
-    .at(-1)!;
+  const { prefix } = workspace;
   const linkers = ["ld.lld", "ld64.lld"].map((name) => join(prefix, "bin", name));
   const linker = (await Bun.file(linkers[0]).exists()) ? linkers[0] : linkers[1];
   return { prefix, clang: join(prefix, "bin", "clang"), linker };
@@ -18,8 +16,10 @@ const toolchain = async (workspace: Workspace) => {
 /** Compiles only the implementation module, with no Lean runtime and no libc, so nothing unproven can be linked in. */
 export const buildWasm = async ({ module, boundary, workspace }: { module: ModuleConfig; boundary: Boundary; workspace: Workspace }) => {
   const { prefix, clang, linker } = await toolchain(workspace);
-  const source = join(workspace.root, ".lake", "build", "ir", "Impl", `${module.name}.c`);
-  const object = join(workspace.root, `${module.name}.o`);
+  const source = join(workspace.root, "Impl", `${module.name}.c`);
+  const output = join(workspace.root, "wasm", module.name);
+  await mkdir(output, { recursive: true });
+  const object = join(output, `${module.name}.o`);
 
   await runOrReject({
     command: [
@@ -43,10 +43,12 @@ export const buildWasm = async ({ module, boundary, workspace }: { module: Modul
       object,
     ],
     cwd: workspace.root,
+    read: [prefix],
+    write: [output],
     failure: `${module.impl} does not compile to freestanding WASM`,
   });
 
-  const wasm = join(workspace.root, `${module.name}.wasm`);
+  const wasm = join(output, `${module.name}.wasm`);
   await runOrReject({
     command: [
       linker,
@@ -60,7 +62,9 @@ export const buildWasm = async ({ module, boundary, workspace }: { module: Modul
       wasm,
     ],
     cwd: workspace.root,
+    read: [prefix],
+    write: [output],
     failure: "The WASM does not link: an exported function reaches the Lean runtime or code outside the implementation",
   });
-  return readFile(wasm);
+  return new Uint8Array(await readProjectFile(output, wasm));
 };
