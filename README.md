@@ -4,6 +4,8 @@ Give a coding agent **two files**. Surety verifies the logic against your Lean s
 
 ## A simple counter
 
+[Run the finished counter example](examples/counter) to see how Surety catches a page that ignores the verified function’s result.
+
 [Install Surety](#install), run `surety init` in an empty project and choose **Both**. Then add these two files. For a project with only one kind of contract, choose **Lean logic** or **Screen contracts** instead.
 
 ### `h.specs/logic/Counter.lean`

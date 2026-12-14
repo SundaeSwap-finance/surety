@@ -1,0 +1,13 @@
+toolchain = "leanprover/lean4:v4.36.0"
+generated = "generated"
+
+[logic]
+specs = "h.specs/logic"
+impl = "impl/logic"
+
+[screens]
+specs = "h.specs/screens"
+
+[site]
+folder = "site"
+entries = ["index.html"]
