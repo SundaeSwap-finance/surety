@@ -114,7 +114,18 @@ The [Publish workflow](../.github/workflows/publish.yml) deploys the site and re
 
 ### GitHub Pages
 
-In [Settings → Pages](https://github.com/SundaeSwap-finance/surety/settings/pages), select **GitHub Actions** as the publishing source. A push to `main` that changes `docs/` or the workflow deploys the contents of `docs/`, including [install.sh](install.sh). To redeploy without a new commit, run **Publish** from the Actions tab on `main`.
+In [Settings → Pages](https://github.com/SundaeSwap-finance/surety/settings/pages), select **GitHub Actions** as the publishing source. A push to `main` that changes `docs/`, either live example, the example build script or the workflow deploys the site, including [install.sh](install.sh). To redeploy without a new commit, run **Publish** from the Actions tab on `main`.
+
+To preview the site locally, follow the [source build prerequisites](../README.md#build-from-source), then run these commands from the repository root.
+
+```sh
+bun run build:examples
+python3 -m http.server 4173 --bind 127.0.0.1 --directory docs
+```
+
+Open [the examples](http://127.0.0.1:4173/#examples). The [build script](../scripts/build-examples.ts) validates [Tally](../examples/simple-tally/) and [Pool swap](../examples/complex-pool-swap/) against their original contract digests. Each page embeds the exported app from its own `app/` directory. These directories are generated locally and in the Pages workflow.
+
+When a contract changes, review its new digest alongside the excerpts in `docs/examples/` and the example README. The demo pins keep the published examples reproducible. For independent review, keep a separate trusted digest outside the checkout.
 
 ### Binary releases
 

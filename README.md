@@ -2,6 +2,8 @@
 
 Give a coding agent **two files**. Surety verifies the logic against your Lean spec and tests the built site against your TypeScript screen contract.
 
+Try the [Tally counter](https://sundaeswap-finance.github.io/surety/examples/tally/) or [pool swap simulation](https://sundaeswap-finance.github.io/surety/examples/swap/) in your browser. Each demo shows the contracts alongside the app. The [example projects](examples/) include the proofs and site source.
+
 ## A simple counter
 
 [Run the finished counter example](examples/counter) to see how Surety catches a page that ignores the verified function’s result.

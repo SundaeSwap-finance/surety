@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tally counter · Surety examples</title>
+    <meta name="description" content="Try a hand counter and read the Lean specification and TypeScript screen contract that keep it from counting below zero.">
+    <link rel="icon" type="image/png" href="../../surety.png">
+    <link rel="stylesheet" href="../../assets/site.css">
+    <link rel="stylesheet" href="../../assets/example.css">
+    <script src="../../assets/copy.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap bar">
+        <a class="brand" href="../../"><img src="../../surety.png" width="48" height="48" alt="">Surety</a>
+        <a class="back" href="../../#examples">All examples</a>
+        <a class="github" href="https://github.com/SundaeSwap-finance/surety/tree/main/examples/simple-tally" target="_blank" rel="noopener">
+          <img src="../../assets/github.svg" width="19" height="19" alt="">Source
+        </a>
+      </div>
+    </header>
+    <main class="wrap example">
+      <div class="heading">
+        <h1>Tally counter</h1>
+        <p>Press <strong>+</strong> a few times, then count back down. Watch what happens to the minus button at zero.</p>
+        <a class="project jump" href="#contracts">View contracts ↓</a>
+      </div>
+      <div class="preview">
+        <iframe src="app/" title="Live Tally counter"></iframe>
+        <a class="project" href="app/" target="_blank" rel="noopener">Open counter in a new tab <span aria-hidden="true">↗</span></a>
+      </div>
+      <div id="contracts">
+        <section>
+          <h2>Lean specification</h2>
+          <p>For any positive count, <code>previous</code> subtracts one. At zero, it must return zero.</p>
+          <div class="snippet">
+            <h3><a href="https://github.com/SundaeSwap-finance/surety/blob/main/examples/simple-tally/verification/logic/h.specs/Counter.lean#L10-L12" target="_blank" rel="noopener">Counter.lean</a></h3>
+            <pre><code><span class="fn">previous</span> : (count : UInt64) -&gt; UInt64
+<span class="fn">previous_removes_one</span> : <span class="key">forall</span> count, count &gt; 0 -&gt;
+  (previous count).toNat = count.toNat - 1
+<span class="fn">previous_stops_at_zero</span> : previous 0 = 0</code></pre>
+          </div>
+        </section>
+        <section>
+          <h2>TypeScript screen contract</h2>
+          <p>Surety checks that the button is enabled only for a positive count. Each click must display the result of <code>counter_previous</code>.</p>
+          <div class="snippet">
+            <h3><a href="https://github.com/SundaeSwap-finance/surety/blob/main/examples/simple-tally/verification/web/h.specs/counter.ts#L22-L54" target="_blank" rel="noopener">counter.ts</a></h3>
+            <pre><code><span class="uses">"decreasing decrements the count"</span>: {
+  <span class="key">when</span>: { click: <span class="uses">"decrease"</span> },
+  <span class="key">expect</span>: ({ before, engine }) =&gt; ({
+    screen: {
+      count: engine.<span class="fn">counter_previous</span>({
+        count: <span class="fn">BigInt</span>(before.count),
+      }).toString(),
+    },
+  }),
+},</code></pre>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

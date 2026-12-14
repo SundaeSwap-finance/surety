@@ -148,6 +148,21 @@
 }
 .seek::-moz-range-thumb { width: 13px; height: 13px; background: var(--blue); border: 2px solid white; border-radius: 50%; }
 
+.walkthrough-source { padding: 0; text-align: left; }
+.walkthrough-source summary {
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 12px 4px;
+  gap: 8px;
+  font-size: .95rem;
+  letter-spacing: -.015em;
+  color: var(--blue);
+}
+.walkthrough-source summary::before { content: none; }
+.walkthrough-source summary:hover { color: #002795; }
+#logic-demo[hidden] ~ details #shipping-contract,
+#screen-demo[hidden] ~ details #cart-contract { display: none; }
+
 @media (max-width: 680px) {
   #walkthrough { width: calc(100% - 24px); margin-top: 22px; }
   .demos button { padding-inline: clamp(8px, 3.3vw, 18px); font-size: .875rem; gap: 6px; }

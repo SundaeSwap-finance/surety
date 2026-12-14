@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ecebe6">
+    <title>Tally — Hand counter</title>
+    <link rel="icon" href="mark.svg">
+    <link rel="stylesheet" href="page.css">
+    <link rel="stylesheet" href="counter.css">
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="mark.svg" alt="" width="40" height="36">Tally</h1>
+      <button id="sound" class="round" aria-label="Sound" aria-pressed="true" title="Mute sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+          <path class="waves" d="M15.6 8.8a5 5 0 0 1 0 6.4M18.5 5.8a9 9 0 0 1 0 12.4"/>
+          <path class="mute" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <button id="shortcuts" class="round" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="1.5" y="5" width="21" height="14" rx="3"/>
+          <path d="M5.5 9h.1m4.2 0h.1m4.2 0h.1m4.2 0h.1M5.5 12h.1m4.2 0h.1m4.2 0h.1m4.2 0h.1M8 15.2h8"/>
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section class="counter" aria-label="Tally counter">
+        <div class="case">
+          <div class="plate">
+            <span class="lamp"></span>Tally counter
+            <span class="grille"></span>
+          </div>
+          <div class="window">
+            <output aria-label="Count" data-testid="count">0</output>
+          </div>
+          <div class="keys">
+            <button data-testid="decrease" aria-label="Decrease" disabled><span class="key"></span></button>
+            <button data-testid="increase" aria-label="Increase" disabled><span class="key plus"></span></button>
+          </div>
+          <div class="base">
+            <span class="screw"></span>
+            <button id="reset" aria-label="Reset counter">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3.5 4.5v6h6M4 10a8.5 8.5 0 1 1 1 6"/>
+              </svg>
+              Reset
+            </button>
+            <span class="screw"></span>
+          </div>
+        </div>
+      </section>
+      <form novalidate>
+        <div class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4.5" width="20" height="15" rx="3"/>
+            <path d="m3 6 7.7 6a2.2 2.2 0 0 0 2.6 0L21 6"/>
+          </svg>
+          <input data-testid="email" type="text" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Enter your email" aria-label="Email address" aria-describedby="note">
+          <button data-testid="email-submit" aria-label="Submit email" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+        </div>
+        <p id="note" role="status">Logs to your browser console only.</p>
+      </form>
+    </main>
+    <dialog aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <h2 id="dialog-title">Keyboard shortcuts</h2>
+        <button class="round" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <dl>
+        <dt>Increase</dt><dd><kbd>+</kbd> <kbd>↑</kbd> <kbd>Space</kbd></dd>
+        <dt>Decrease</dt><dd><kbd>−</kbd> <kbd>↓</kbd></dd>
+        <dt>Reset</dt><dd><kbd>R</kbd></dd>
+        <dt>Toggle sound</dt><dd><kbd>M</kbd></dd>
+        <dt>Shortcuts</dt><dd><kbd>?</kbd></dd>
+      </dl>
+    </dialog>
+  </body>
+</html>

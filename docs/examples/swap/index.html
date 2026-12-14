@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pool swap · Surety examples</title>
+    <meta name="description" content="Try a simulated Sundae v4 pool swap and read the Lean and TypeScript rules for quotes and review.">
+    <link rel="icon" type="image/png" href="../../surety.png">
+    <link rel="stylesheet" href="../../assets/site.css">
+    <link rel="stylesheet" href="../../assets/example.css">
+    <script src="../../assets/copy.js" defer></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="wrap bar">
+        <a class="brand" href="../../"><img src="../../surety.png" width="48" height="48" alt="">Surety</a>
+        <a class="back" href="../../#examples">All examples</a>
+        <a class="github" href="https://github.com/SundaeSwap-finance/surety/tree/main/examples/complex-pool-swap" target="_blank" rel="noopener">
+          <img src="../../assets/github.svg" width="19" height="19" alt="">Source
+        </a>
+      </div>
+    </header>
+    <main class="wrap example">
+      <div class="heading">
+        <h1>Pool swap</h1>
+        <p>Enter <strong>10</strong> in the ADA field and choose <strong>Review swap</strong>. Change the slippage to 1% and watch the minimum update. All balances are simulated.</p>
+        <a class="project jump" href="#contracts">View contracts ↓</a>
+      </div>
+      <div class="preview">
+        <iframe src="app/" title="Live Sundae v4 pool swap simulation"></iframe>
+        <a class="project" href="app/" target="_blank" rel="noopener">Open simulation in a new tab <span aria-hidden="true">↗</span></a>
+      </div>
+      <div id="contracts">
+        <section>
+          <h2>Lean specification</h2>
+          <p>The minimum is the quoted output reduced by the slippage tolerance, rounded down to six decimal places. At 0.50%, a quote of 24.67895 SUNDAE gives a minimum of 24.555555.</p>
+          <div class="snippet">
+            <h3><a href="https://github.com/SundaeSwap-finance/surety/blob/main/examples/complex-pool-swap/verification/logic/h.specs/Swap.lean#L33-L39" target="_blank" rel="noopener">Swap.lean</a></h3>
+            <pre><code><span class="fn">minimum</span> : (output slippageBps : UInt64) → UInt64
+<span class="fn">minimum_floor</span> : ∀ output bps, supported output →
+  bps ≤ maxSlippageBps →
+  (minimum output bps).toNat =
+    output.toNat * (basisPoints.toNat - bps.toNat)
+      / basisPoints.toNat</code></pre>
+          </div>
+        </section>
+        <section>
+          <h2>TypeScript screen contract</h2>
+          <p>Review keeps the quote intact. If you edit the slippage, Surety expects a new quote and requires another review before you can confirm.</p>
+          <div class="snippet">
+            <h3><a href="https://github.com/SundaeSwap-finance/surety/blob/main/examples/complex-pool-swap/verification/web/h.specs/swap.ts#L157-L195" target="_blank" rel="noopener">swap.ts</a></h3>
+            <pre><code><span class="uses">"Editing tolerance invalidates any previous approval"</span>: {
+  <span class="key">when</span>: { type: <span class="uses">"slippage"</span> },
+  <span class="key">expect</span>: ({ before, value, engine }) =&gt;
+    <span class="fn">expectQuote</span>({ ...draft(before), slippage: value }, engine),
+},
+<span class="uses">"Review preserves the quoted terms and moves no funds"</span>: {
+  <span class="key">when</span>: { click: <span class="uses">"review"</span> },
+  <span class="key">expect</span>: ({ before }) =&gt; <span class="fn">keepQuote</span>(before, <span class="uses">"Review"</span>),
+},</code></pre>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

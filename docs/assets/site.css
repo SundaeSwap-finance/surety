@@ -228,9 +228,29 @@ h1 em {
 .wash { fill: #eff5ff; stroke: none; }
 .accent { fill: #d4e5ff; }
 h3 { font-size: 1.42rem; font-weight: 580; line-height: 1.25; letter-spacing: -.04em; }
-.steps p { margin-top: 10px; font-size: 1.025rem; letter-spacing: -.014em; line-height: 1.65; color: var(--text); }
+.steps p, .projects p { margin-top: 10px; font-size: 1.025rem; letter-spacing: -.014em; line-height: 1.65; color: var(--text); }
 
-/* Example */
+/* Live examples */
+.examples { padding-block: clamp(60px, 6vw, 98px); }
+.projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(30px, 4vw, 64px);
+  margin-top: 36px;
+}
+.projects a { border-radius: 16px; }
+.projects img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px -18px #192a4b42;
+}
+.projects h3 { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+.projects .icon { color: var(--blue); width: 1em; }
+.projects a:hover { color: var(--blue); }
+
+/* Example and setup */
 .split {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
@@ -239,7 +259,7 @@ h3 { font-size: 1.42rem; font-weight: 580; line-height: 1.25; letter-spacing: -.
   padding-block: clamp(80px, 8vw, 126px);
 }
 .intro .eyebrow::before { content: ""; width: 23px; height: 2px; background: currentColor; }
-.setup h2 {
+.intro h2 {
   font-size: clamp(2.5rem, 3.85vw, 3.75rem);
   font-weight: 550;
   letter-spacing: -.056em;
@@ -426,6 +446,7 @@ summary:hover { color: var(--blue); }
   border-radius: 6px;
 }
 .copy:hover { color: var(--blue); background: #eaf0ff; }
+.copy:not(.copied) svg > path, .copy.copied g { display: none; }
 .copy-status {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -471,7 +492,7 @@ dialog section { margin: 26px var(--inset) 0; }
 dialog h3 { font-size: 1.12rem; letter-spacing: -.025em; }
 dialog section > p { margin: 7px 0 13px; color: var(--text); font-size: .95rem; }
 .snippet { position: relative; background: #101928; color: #f6faff; border-radius: 12px; }
-.snippet h4 { margin: 0; font: 450 .8rem/1.4 var(--mono); padding: 16px 45px 16px 18px; color: #b4c2d8; border-bottom: 1px solid #293449; }
+.snippet :is(h3, h4) { margin: 0; font: 450 .8rem/1.4 var(--mono); padding: 16px 45px 16px 18px; color: #b4c2d8; border-bottom: 1px solid #293449; }
 .snippet pre { font-size: .93rem; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .install .copy { top: 50%; transform: translateY(-50%); right: 8px; }
 .snippet .copy { color: #c2cde1; }
@@ -508,7 +529,7 @@ footer a:not(.brand) { gap: 6px; }
   h3 { font-size: 1.2rem; }
   .steps p { font-size: .94rem; }
   .split { padding-block: 66px; }
-  .setup h2 { font-size: 2.2rem; }
+  .intro h2 { font-size: 2.2rem; }
   .terminal { font-size: .76rem; }
   .source, .report { padding: 22px; }
 }
@@ -535,7 +556,7 @@ footer a:not(.brand) { gap: 6px; }
     gap: 0;
   }
   .bar:has(.menu:not([hidden])[aria-expanded="false"]) nav { display: none; }
-  .bar:has(.menu[hidden]) nav { flex-direction: row; justify-content: space-between; padding-block: 0; }
+  .bar:has(.menu[hidden]) nav { flex-flow: row wrap; justify-content: space-between; column-gap: 12px; padding-block: 0; }
   .hero .wrap { padding-block: 42px 18px; }
   .hero-copy { width: 100%; text-align: center; max-width: 480px; margin: auto; }
   .hero .eyebrow, .actions { justify-content: center; }
@@ -551,7 +572,10 @@ footer a:not(.brand) { gap: 6px; }
     transform: translateX(-54%);
     margin-top: 23px;
   }
-  .steps, .split { grid-template-columns: minmax(0, 1fr); max-width: 540px; }
+  .steps, .split, .examples .wrap { max-width: 540px; }
+  .steps, .split, .projects { grid-template-columns: minmax(0, 1fr); }
+  .projects { gap: 36px; margin-top: 26px; }
+  .projects h3 { margin-top: 16px; }
   .steps { padding-block: 16px; }
   .steps > div { display: grid; grid-template-columns: 38px 1fr; column-gap: 16px; padding: 28px 0; }
   .steps > div + div { border: 0; border-top: 1px solid var(--line); }
@@ -559,7 +583,7 @@ footer a:not(.brand) { gap: 6px; }
   h3 { font-size: 1.3rem; }
   .diagram { grid-row: 1 / span 2; width: 34px; height: 34px; margin: -3px 0 0; }
   .split { gap: 30px; padding-block: 60px; }
-  .setup h2 { font-size: clamp(2.25rem, 9vw, 3rem); margin: 14px 0 18px; }
+  .intro h2 { font-size: clamp(2.25rem, 9vw, 3rem); margin: 14px 0 18px; }
   .intro p:not(.eyebrow) { font-size: 1rem; margin-top: 12px; }
   .guide pre { padding-left: 14px; }
   .guide pre code { font-size: .8rem; }

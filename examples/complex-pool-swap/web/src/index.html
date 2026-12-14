@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#110a1f">
+    <title>SundaeSwap · Swap simulation</title>
+    <link rel="icon" href="./assets/sundaeswap.svg">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="brand">
+        <img src="./assets/sundaeswap.svg" width="38" height="37" alt="">
+        SundaeSwap
+      </div>
+      <button class="reset" data-testid="reset" title="Restore the original balances, reserves and settings" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 4.5V10H9M4 10a8.5 8.5 0 1 1 1.6 7.6"/>
+        </svg>
+        Reset
+      </button>
+    </header>
+
+    <main>
+      <article aria-labelledby="title">
+        <section class="swap">
+          <div class="toolbar">
+            <h1 id="title">Swap</h1>
+            <span class="stage" aria-live="polite"></span>
+            <label class="slippage">
+              Slippage
+              <span class="tolerance">
+                <input data-testid="slippage" type="text" value="0.50" inputmode="decimal" autocomplete="off"
+                  spellcheck="false" aria-label="Slippage percentage" aria-describedby="precision" disabled>
+                <span>%</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7h3m4 0h11M3 17h11m4 0h3"/>
+                  <circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/>
+                </svg>
+              </span>
+            </label>
+          </div>
+          <p id="precision">Use 0% to 5% in steps of 0.01%.</p>
+
+          <div class="pair">
+            <section class="well pay" aria-label="Payment">
+              <div class="well-header">
+                <label for="amount">You swap</label>
+                <span class="balance" title="Wallet balance">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 8V6a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 0 3 6.5V18a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 5.5M21 12h-4a2 2 0 0 0 0 4h4"/>
+                  </svg>
+                  <span class="sr-only">Balance</span>
+                  <span data-testid="payBalance"></span>
+                </span>
+                <button data-testid="half" aria-label="Half of available balance" disabled>50%</button>
+                <button data-testid="max" aria-label="Max available balance" disabled>Max</button>
+              </div>
+              <div class="asset-row">
+                <span class="amount-space">
+                  <input id="amount" class="number" data-testid="amount" type="text" inputmode="decimal" autocomplete="off"
+                    placeholder="0.00" aria-describedby="pay-symbol amount-hint" spellcheck="false" disabled>
+                </span>
+                <span class="asset">
+                  <span class="coin" aria-hidden="true"></span>
+                  <span id="pay-symbol" data-testid="payAsset"></span>
+                </span>
+              </div>
+            </section>
+            <div class="seam">
+              <button data-testid="reverse" aria-label="Reverse swap direction" title="Reverse swap direction" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/>
+                </svg>
+              </button>
+            </div>
+            <section class="well receive" aria-label="Estimated output">
+              <div class="well-header">
+                <span id="receive-label">You receive</span>
+                <span class="balance" title="Wallet balance">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20 8V6a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 0 3 6.5V18a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5.5A2.5 2.5 0 0 1 3 5.5M21 12h-4a2 2 0 0 0 0 4h4"/>
+                  </svg>
+                  <span class="sr-only">Balance</span>
+                  <span data-testid="receiveBalance"></span>
+                </span>
+              </div>
+              <div class="asset-row">
+                <span class="amount-space">
+                  <output class="number" data-testid="output" for="amount" aria-labelledby="receive-label receive-symbol"></output>
+                </span>
+                <span class="asset">
+                  <span class="coin" aria-hidden="true"></span>
+                  <span id="receive-symbol" data-testid="receiveAsset"></span>
+                </span>
+              </div>
+            </section>
+          </div>
+          <p id="amount-hint" hidden></p>
+
+          <dl class="terms" hidden>
+            <div>
+              <dt>Rate</dt>
+              <dd>1 <span class="pay-symbol"></span> = <span data-testid="rate"></span> <span class="receive-symbol"></span></dd>
+            </div>
+            <div>
+              <dt>Price impact</dt>
+              <dd data-testid="impact"></dd>
+            </div>
+            <div>
+              <dt>Pool fee</dt>
+              <dd><span data-testid="fee"></span> <span class="pay-symbol"></span></dd>
+            </div>
+            <div>
+              <dt>Minimum received</dt>
+              <dd><span data-testid="minimum"></span> <span class="receive-symbol"></span></dd>
+            </div>
+          </dl>
+
+          <div class="actions" aria-live="polite" aria-atomic="true">
+            <button data-testid="review" class="primary" disabled>
+              <span class="prompt"><span data-testid="status">Enter amount</span></span>
+              <span class="review-label">Review swap</span>
+              <span data-testid="receipt"></span>
+            </button>
+            <button data-testid="cancel" disabled>Cancel</button>
+            <button data-testid="confirm" class="primary" disabled>Confirm swap</button>
+          </div>
+        </section>
+
+        <section class="reserves" aria-labelledby="reserves-title">
+          <div class="pool-header">
+            <h2 id="reserves-title">Pool reserves</h2>
+            <span><span data-testid="feeRate"></span> fee</span>
+          </div>
+          <div class="pool-assets">
+            <span class="pay">
+              <span class="coin" aria-hidden="true"></span>
+              <span data-testid="reserveIn"></span>
+              <span class="pay-symbol"></span>
+            </span>
+            <span class="receive">
+              <span class="coin" aria-hidden="true"></span>
+              <span data-testid="reserveOut"></span>
+              <span class="receive-symbol"></span>
+            </span>
+          </div>
+        </section>
+        <p class="pool">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3h6m-5 0v6L4.1 19a1.3 1.3 0 0 0 1.1 2h13.6a1.3 1.3 0 0 0 1.1-2L14 9V3M7 14h10"/>
+          </svg>
+          <span data-testid="pool">Sundae v4 · Constant product · Simulation</span>
+        </p>
+      </article>
+    </main>
+  </body>
+</html>
