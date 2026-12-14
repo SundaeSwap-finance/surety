@@ -5,7 +5,9 @@
   "scripts": {
     "bundle:worker": "bun build src/child.ts --target=bun --outfile=build/worker.js && cp src/screen/protocol.ts build/screen-protocol.txt",
     "bootstrap": "bun run bundle:worker && bun src/bootstrap.ts",
-    "build": "bun run bootstrap && bun build src/cli.ts --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --no-compile-autoload-tsconfig --no-compile-autoload-package-json --outfile=dist/surety",
+    "compile": "bun build src/cli.ts --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --no-compile-autoload-tsconfig --no-compile-autoload-package-json",
+    "build": "bun run bootstrap && bun run compile --outfile=dist/surety",
+    "build:release": "bun run bootstrap && bun scripts/build-release.ts",
     "link": "bun run build && mkdir -p ~/.local/bin && ln -sf \"$PWD/dist/surety\" ~/.local/bin/surety",
     "typecheck": "bun run bootstrap && tsc --noEmit",
     "self-check": "bun run build && dist/surety validate"

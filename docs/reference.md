@@ -107,3 +107,16 @@ bun run self-check --expect "$SURETY_GATE_PIN"
 ```
 
 For independent review, run `surety validate --expect "$SURETY_GATE_PIN"` with a previously trusted binary before building the candidate.
+
+## Binary releases
+
+Run `bun run build:release` in the reviewed checkout. It proves Gate, cross-compiles the CLI for macOS and glibc Linux on ARM64 and x64, and puts the compressed executables, [installer](install.sh) and SHA-256 checksums in `dist/release`.
+
+To prepare a draft, set `TAG` to the pushed release tag for this checkout.
+
+```sh
+gh release create "$TAG" --verify-tag --draft --generate-notes \
+  dist/release/install.sh dist/release/SHA256SUMS dist/release/surety-*.gz
+```
+
+The [install command](../README.md#install) uses the script served from the GitHub Pages `/docs` folder and downloads assets from the latest published release. Keep the asset names unchanged. For a specific version, run `SURETY_VERSION="$TAG" sh install.sh` with a downloaded copy of the script.

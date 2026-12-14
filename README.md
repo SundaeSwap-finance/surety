@@ -69,7 +69,19 @@ For untrusted submissions, use a disposable VM without secrets or host mounts. R
 
 ## Install
 
-Use macOS with `sandbox-exec` or Linux with `/usr/bin/bwrap` and unprivileged user namespaces enabled. Install [Bun](https://bun.sh/) and [elan](https://github.com/leanprover/elan), then build from a trusted checkout of Surety.
+Install the [latest release](https://github.com/SundaeSwap-finance/surety/releases/latest) on macOS or Linux (ARM64 or x64).
+
+```sh
+curl -fsSL https://sundaeswap-finance.github.io/surety/install.sh | sh
+```
+
+The [installer](docs/install.sh) checks the archive’s SHA-256 checksum, tests the binary and installs it in `~/.local/bin`. Make sure that directory is on your `PATH`. To choose a release tag or an absolute install directory, set `SURETY_VERSION` or `SURETY_INSTALL_DIR` on the `sh` side of the pipe.
+
+Use macOS with `sandbox-exec` or Linux with glibc, `/usr/bin/bwrap` and unprivileged user namespaces enabled. The binary includes Bun. Run `surety init` in your project to choose checks and install Lean if needed.
+
+### Build from source
+
+Install [Bun](https://bun.sh/) and [elan](https://github.com/leanprover/elan), then build from a trusted checkout of Surety.
 
 ```sh
 elan toolchain install leanprover/lean4:v4.36.0
