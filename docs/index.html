@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Surety — Verify AI-generated code against your intent</title>
+    <meta name="description" content="Define what your software should do. Surety checks AI-generated code against your specifications with Lean proofs and screen tests.">
+    <meta name="theme-color" content="#ffffff">
+    <meta property="og:title" content="Surety — Your intent, verified.">
+    <meta property="og:description" content="Give coding agents the implementation. Keep control of the requirements with Lean proofs and screen contracts.">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/png" href="surety.png">
+    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/walkthrough.css">
+    <script src="assets/site.js" defer></script>
+    <script src="assets/walkthrough.js" defer></script>
+  </head>
+  <body id="top">
+    <a class="skip" href="#main">Skip to content</a>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+      <symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 .7 6"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2.5"/>
+        <path d="M4.5 15A2.5 2.5 0 0 1 3 12.7V5.5A2.5 2.5 0 0 1 5.5 3h7.2A2.5 2.5 0 0 1 15 4.5"/>
+      </symbol>
+    </svg>
+
+    <header class="masthead">
+      <div class="wrap bar">
+        <a class="brand" href="#top" aria-label="Surety home">
+          <img src="surety.png" width="48" height="48" alt="">Surety
+        </a>
+        <nav id="navigation" aria-label="Main">
+          <a href="#example">Why Surety</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#get-started">Get started</a>
+        </nav>
+        <a class="github" href="https://github.com/SundaeSwap-finance/surety" target="_blank" rel="noopener"
+           aria-label="Surety on GitHub">
+          <img src="assets/github.svg" width="19" height="19" alt="">
+          GitHub
+          <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+        </a>
+        <button class="menu" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Menu" hidden>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="headline">
+        <div class="wrap">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="signal"></span>Verification for AI-generated code</p>
+            <h1 id="headline">Your intent,<br><em>verified.</em></h1>
+            <p class="lede">You set the rules. Your agent writes the code. Surety verifies the logic and tests the interface.</p>
+            <pre class="install" id="install"><code><span>curl -fsSL https://<wbr><span>sundaeswap-finance.github.io</span><wbr><span>/surety/install.sh | sh</span></span></code></pre>
+            <div class="actions">
+              <a class="button primary" href="#get-started">Get started <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+              <a class="button secondary" href="#example">Why Surety?</a>
+            </div>
+          </div>
+          <div class="illustration" aria-hidden="true">
+            <img src="assets/verification.webp" width="1536" height="1024" fetchpriority="high" alt="">
+          </div>
+        </div>
+      </section>
+
+      <section class="value" id="example" aria-labelledby="review-title">
+        <div class="wrap">
+          <h2 id="review-title">Your agent changed 1,000 lines. <em>Did it do what you asked?</em></h2>
+          <p>Write the rules once. Surety shows you what passed and what failed before you open the diff.</p>
+        </div>
+
+        <div id="walkthrough" hidden>
+          <div class="demos" role="tablist" aria-label="Surety demos">
+            <button type="button" role="tab" id="logic-tab" aria-controls="logic-demo" aria-selected="true">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/>
+              </svg>
+              Critical logic
+            </button>
+            <button type="button" role="tab" id="screen-tab" aria-controls="screen-demo" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="2" y="4" width="20" height="16" rx="3"/>
+                <path d="M2 10h20M6 7h.2M9 7h.2"/>
+              </svg>
+              Screen intent
+            </button>
+          </div>
+          <svg class="symbols" aria-hidden="true">
+            <defs>
+              <linearGradient id="sweep" gradientUnits="userSpaceOnUse" x1="164" x2="796">
+                <stop stop-color="#2563ff" stop-opacity="0"/>
+                <stop offset=".5" stop-color="#2563ff"/>
+                <stop offset="1" stop-color="#05c4b9" stop-opacity="0"/>
+              </linearGradient>
+              <g id="ok">
+                <circle r="15" fill="#087b5a"/>
+                <path d="m-7 0 5 5 9-10" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none"/>
+              </g>
+              <g id="error">
+                <circle r="15" fill="#ba253d"/>
+                <path d="m-6-6 12 12m0-12-12 12" stroke="white" stroke-linecap="round" stroke-width="3"/>
+              </g>
+              <g id="passed">
+                <use href="#ok" x="-39"/>
+                <text x="19" y="10" fill="#087352">Pass</text>
+              </g>
+              <g id="lock">
+                <rect x="-11" y="-2" width="22" height="17" rx="4"/>
+                <path d="M-7-2v-6a7 7 0 0 1 14 0v6M0 5v3"/>
+              </g>
+              <clipPath id="type-rule"><rect width="960" height="540"/></clipPath>
+              <clipPath id="type-cart"><rect width="960" height="540"/></clipPath>
+
+              <linearGradient id="band" x2=".25" y2="1">
+                <stop stop-color="#697c96"/>
+                <stop offset=".4" stop-color="#2f405d"/>
+                <stop offset="1" stop-color="#14213b"/>
+              </linearGradient>
+              <linearGradient id="cushion">
+                <stop stop-color="#17243e"/><stop offset=".46" stop-color="#455777"/><stop offset="1" stop-color="#12213b"/>
+              </linearGradient>
+              <symbol id="headphones" viewBox="0 0 112 94">
+                <ellipse cx="56" cy="87" rx="45" ry="5" fill="#142036" opacity=".12"/>
+                <path d="M14 62V49a42 42 0 0 1 84 0v13" stroke="url(#band)" stroke-width="12" fill="none"/>
+                <path d="M20 27a41 41 0 0 1 72 0" stroke="#9aaac1" stroke-width="2" fill="none"/>
+                <path d="M14 47v15m84-15v15" stroke="#9eb0ce" stroke-width="7"/>
+                <g transform="rotate(-13 22 66)" style="transform-origin:0 0;transform-box:view-box">
+                  <rect x="3" y="48" width="23" height="36" rx="11" fill="url(#band)"/>
+                  <rect x="17" y="43" width="19" height="45" rx="9" fill="url(#cushion)"/>
+                  <path d="M15 54v21" stroke="#abbed8" stroke-width="2"/>
+                </g>
+                <g transform="rotate(13 90 66)" style="transform-origin:0 0;transform-box:view-box">
+                  <rect x="86" y="48" width="23" height="36" rx="11" fill="url(#band)"/>
+                  <rect x="76" y="43" width="19" height="45" rx="9" fill="url(#cushion)"/>
+                  <path d="M97 54v21" stroke="#abbed8" stroke-width="2"/>
+                </g>
+              </symbol>
+              <g id="empty-bag" stroke="currentColor" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M-24-16h48l4 41q0 6-6 6h-44q-6 0-6-6Z"/>
+                <path d="M-11-9v-14a11 11 0 0 1 22 0v14M-6 10H6"/>
+              </g>
+              <path id="pointer" fill="#111a35" stroke="white" stroke-width="2.5" stroke-linejoin="round"
+                d="M0 0 5 35l9-10 9 15 7-4-9-15 13-2Z"/>
+              <g id="git">
+                <circle cx="-9" cy="-10" r="4"/><circle cx="-9" cy="10" r="4"/>
+                <circle cx="9" cy="10" r="4"/><path d="M-9-6V6M9 6v-10q0-6-6-6H0m4-4-4 4 4 4"/>
+              </g>
+              <path id="pencil" d="m-9 3 14-14 5 5-14 14-7 2zM1-7l5 5"/>
+              <clipPath id="diff-clip"><rect x="185" y="310" width="590" height="147" rx="13"/></clipPath>
+              <g id="diff-lines" stroke-linecap="round" stroke-width="8">
+                <rect x="187" y="-10" width="580" height="28" fill="#dcf8ef"/>
+                <path d="M251 4h42m22 0h95m22 0h125m24 0h32" stroke="#6ac9ac"/>
+                <path d="M281 34h69m24 0h125m22 0h44m22 0h111" stroke="#bfd0ea"/>
+                <rect x="187" y="50" width="580" height="28" fill="#ffebef"/>
+                <path d="M281 64h55m20 0h48m23 0h103m25 0h110" stroke="#f9a0aa"/>
+                <rect x="187" y="80" width="580" height="28" fill="#dcf8ef"/>
+                <path d="M281 94h112m21 0h48m21 0h108m25 0h106" stroke="#6ac9ac"/>
+                <path d="M251 124h50m23 0h118m22 0h53" stroke="#bfd0ea"/>
+                <path d="M206 4h12m-6-6v12m-6 88h12m-6-6v12" stroke="#169873" stroke-width="3"/>
+                <path d="M206 64h12" stroke="#dd5d73" stroke-width="3"/>
+              </g>
+            </defs>
+          </svg>
+
+          <div class="player" role="tabpanel" id="logic-demo" aria-labelledby="logic-tab" aria-describedby="logic-description">
+            <span class="sr-only" id="logic-description">You specify free shipping from $50 in Lean. An agent uses a strict greater-than comparison. The proof fails. With the threshold fixed, the proof holds for every input.</span>
+            <div class="movie" aria-hidden="true">
+              <svg class="film logic" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice">
+                <g class="rule">
+                  <rect class="sheet" x="182" y="198" width="596" height="144" rx="26"/>
+                  <text x="480" y="244" text-anchor="middle" class="label">01 / Critical logic</text>
+                  <use href="#lock" class="locked outline" x="252" y="291"/>
+                  <text x="480" y="302" class="rule-text" text-anchor="middle" clip-path="url(#type-rule)">Free shipping starts at <tspan fill="#1049ef">$50</tspan></text>
+                  <path class="caret" d="M0 267v42" stroke="#154ff6" stroke-width="3"/>
+                </g>
+
+                <g class="work">
+                  <rect class="sheet" x="155" y="139" width="650" height="346" rx="26"/>
+                  <path d="M155 221h650" stroke="#dfe6f2" stroke-width="2"/>
+                  <g class="intent">
+                    <use class="outline" href="#pencil" x="207" y="180"/>
+                    <text x="241" y="189">You write the intent in Lean</text>
+                    <g class="code lean">
+                      <text x="198" y="281"><tspan class="keyword">structure</tspan> Shipping.Spec <tspan class="keyword">where</tspan></text>
+                      <text x="230" y="335">fee : (total : <tspan class="type">UInt64</tspan>) → <tspan class="type">UInt64</tspan></text>
+                      <text x="230" y="389">rule : ∀ total, fee total =</text>
+                      <text x="262" y="443"><tspan class="keyword">if</tspan> total ≥ <tspan class="threshold">50</tspan> <tspan class="keyword">then</tspan> 0 <tspan class="keyword">else</tspan> 5</text>
+                    </g>
+                  </g>
+                  <g class="agent">
+                    <use class="outline" href="#git" x="207" y="180"/>
+                    <text x="241" y="189">Your agent writes the implementation</text>
+                    <text x="480" y="284" text-anchor="middle" class="changes"><tspan class="lines" fill="#1049ef">0</tspan> lines changed</text>
+                    <g clip-path="url(#diff-clip)">
+                      <g class="diff">
+                        <use href="#diff-lines" y="322"/>
+                        <use href="#diff-lines" y="472"/>
+                        <use href="#diff-lines" y="622"/>
+                        <use href="#diff-lines" y="772"/>
+                        <use href="#diff-lines" y="922"/>
+                      </g>
+                    </g>
+                  </g>
+                  <g class="scan">
+                    <path d="M164 0h632" stroke="url(#sweep)" stroke-width="4"/>
+                    <path d="M164 0h632" stroke="url(#sweep)" stroke-width="22" opacity=".12"/>
+                  </g>
+                  <g class="checks">
+                    <image href="surety.png" x="183" y="150" width="59" height="59"/>
+                    <text x="245" y="190" class="product">Surety</text>
+                    <g class="spec-row">
+                      <text x="204" y="286">Your rule</text>
+                      <text x="750" y="286" text-anchor="end" class="expression">total <tspan class="threshold">≥</tspan> 50</text>
+                    </g>
+                    <g class="wrong">
+                      <text x="204" y="354">Agent’s code</text>
+                      <text x="750" y="354" text-anchor="end" class="expression">total <tspan class="bad">&gt;</tspan> 50</text>
+                    </g>
+                    <g class="failed-proof">
+                      <use href="#error" x="525" y="180"/>
+                      <text x="554" y="189" class="bad">Proof failed</text>
+                      <rect x="178" y="385" width="604" height="76" rx="15" fill="#ffeff1"/>
+                      <text x="204" y="433">Shipping on a $50 order</text>
+                      <text x="750" y="433" class="bad" text-anchor="end">$5</text>
+                    </g>
+                    <g class="corrected">
+                      <text x="204" y="354">Agent’s fix</text>
+                      <text x="750" y="354" text-anchor="end" class="expression">total <tspan class="good">≥</tspan> 50</text>
+                    </g>
+                    <g class="passed-proof">
+                      <use href="#ok" x="525" y="180"/>
+                      <text x="554" y="189" class="good">Proof passed</text>
+                      <rect x="178" y="385" width="604" height="76" rx="15" fill="#e6faf2"/>
+                      <text x="204" y="433">Shipping on a $50 order</text>
+                      <text x="750" y="433" class="good" text-anchor="end">Free</text>
+                    </g>
+                  </g>
+                </g>
+                <text class="payoff" x="480" y="477" text-anchor="middle">Proven for every input.</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="player" role="tabpanel" id="screen-demo" aria-labelledby="screen-tab" aria-describedby="screen-description" hidden>
+            <span class="sr-only" id="screen-description">You require a button that clears the cart and sets its count to zero. Agents A and B use different designs and pass. Agent C omits the button and fails.</span>
+            <div class="movie" aria-hidden="true">
+              <svg class="film screens" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice">
+                <g class="rule">
+                  <rect class="sheet" x="170" y="198" width="620" height="144" rx="26"/>
+                  <text x="480" y="244" text-anchor="middle" class="label">02 / Screen intent</text>
+                  <use href="#lock" class="locked outline" x="252" y="291"/>
+                  <text x="480" y="302" class="rule-text" text-anchor="middle" clip-path="url(#type-cart)">Shoppers can <tspan fill="#1049ef">clear the cart</tspan></text>
+                  <path class="caret" d="M0 267v42" stroke="#154ff6" stroke-width="3"/>
+                </g>
+                <g class="work">
+                  <rect class="sheet" x="155" y="139" width="650" height="346" rx="26"/>
+                  <path d="M155 221h650" stroke="#dfe6f2" stroke-width="2"/>
+                  <use class="outline" href="#pencil" x="207" y="180"/>
+                  <text x="241" y="189">You write the intent in TypeScript</text>
+                  <g class="code elements">
+                    <text x="198" y="281"><tspan class="keyword">elements</tspan>: {</text>
+                    <text x="230" y="335">count: <tspan class="type">text</tspan>(),</text>
+                    <text x="230" y="389"><tspan class="threshold">clear</tspan>: <tspan class="type">button</tspan>()</text>
+                    <text x="198" y="443">}</text>
+                  </g>
+                  <g class="code contract">
+                    <text x="198" y="281"><tspan class="type">"Clear cart"</tspan>: {</text>
+                    <text x="230" y="335"><tspan class="keyword">when</tspan>: { click: <tspan class="threshold">"clear"</tspan> },</text>
+                    <text x="230" y="389"><tspan class="keyword">expect</tspan>: { screen: { count: <tspan class="type">"0"</tspan> } }</text>
+                    <text x="198" y="443">}</text>
+                  </g>
+                </g>
+                <g class="screen-check">
+                  <image href="surety.png" x="275" y="42" width="62" height="62"/>
+                  <text x="343" y="84" class="product">Surety tests each cart</text>
+                </g>
+                <g class="variants" text-anchor="middle">
+                  <g class="cart-a">
+                    <text class="agent-name" x="251" y="140">Agent A</text>
+                    <rect class="sheet" x="146" y="161" width="210" height="270" rx="21"/>
+                    <g class="cart-top">
+                      <text x="195" y="205">Cart</text>
+                      <circle cx="315" cy="195" r="19" fill="#e4eeff"/>
+                      <text class="count full" x="315" y="204" fill="#1049ef">1</text>
+                      <text class="count empty" x="315" y="204" fill="#1049ef">0</text>
+                      <path d="M166 223h170" stroke="#d6e4f7" stroke-width="2"/>
+                    </g>
+                    <g class="item">
+                      <use href="#headphones" x="199" y="236" width="104" height="87"/>
+                      <text class="price" x="251" y="353">$50</text>
+                    </g>
+                    <g class="empty">
+                      <use href="#empty-bag" x="251" y="278" color="#8094b8"/>
+                      <text x="251" y="349" class="price">Empty</text>
+                    </g>
+                    <g class="cart-action">
+                      <rect x="164" y="368" width="174" height="47" rx="11" fill="#1049ef"/>
+                      <text x="251" y="400" fill="white">Clear cart</text>
+                    </g>
+                    <use class="pointer" href="#pointer" x="305" y="399"/>
+                    <use class="result" href="#passed" x="251" y="471"/>
+                  </g>
+
+                  <g class="cart-b">
+                    <text class="agent-name" x="480" y="140">Agent B</text>
+                    <rect class="cart-dark" x="375" y="161" width="210" height="270" rx="28"/>
+                    <g class="cart-top">
+                      <text x="461" y="210" class="bag-title">Bag</text>
+                      <text x="513" y="207" class="count full" fill="#94f0d5">(1)</text>
+                      <text x="513" y="207" class="count empty" fill="#94f0d5">(0)</text>
+                    </g>
+                    <g class="item">
+                      <circle cx="480" cy="273" r="51" fill="#b7ebde"/>
+                      <use href="#headphones" x="435" y="235" width="90" height="76"/>
+                      <text x="480" y="354" class="price" fill="white">$50</text>
+                    </g>
+                    <g class="empty">
+                      <use href="#empty-bag" x="480" y="275" color="#94f0d5"/>
+                      <text x="480" y="348" class="price" fill="#e4fcf7">Empty</text>
+                    </g>
+                    <g class="cart-action">
+                      <rect x="394" y="368" width="172" height="47" rx="23" fill="none" stroke="#94f0d5" stroke-width="2"/>
+                      <text x="480" y="400" fill="#94f0d5">Empty bag</text>
+                    </g>
+                    <use class="pointer" href="#pointer" x="532" y="399"/>
+                    <use class="result" href="#passed" x="480" y="471"/>
+                  </g>
+
+                  <g class="cart-c">
+                    <text class="agent-name" x="709" y="140">Agent C</text>
+                    <rect class="cart-warm" x="604" y="161" width="210" height="270" rx="13"/>
+                    <g class="cart-top">
+                      <path d="M627 207h85" stroke="#ed9262" stroke-width="9"/>
+                      <text x="670" y="206" font-weight="700">CART</text>
+                      <rect x="754" y="178" width="38" height="38" rx="9" fill="#3f3028"/>
+                      <text class="count" x="773" y="206" fill="white">1</text>
+                    </g>
+                    <g class="item">
+                      <use href="#headphones" x="637" y="237" width="144" height="120"/>
+                      <text class="price" x="709" y="393">$50</text>
+                    </g>
+                    <g class="missing">
+                      <rect x="622" y="368" width="174" height="47" rx="9" fill="#fff2f2" stroke="#ba253d" stroke-width="2" stroke-dasharray="7 5"/>
+                      <text x="709" y="400" class="bad">No button</text>
+                    </g>
+                    <g class="result">
+                      <use href="#error" x="679" y="471"/>
+                      <text x="726" y="481" class="bad">Fail</text>
+                    </g>
+                  </g>
+                </g>
+                <text class="payoff" x="480" y="485" text-anchor="middle">Caught before review.</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="playback" role="group" aria-label="Animation playback">
+            <button type="button" class="play" aria-label="Play animation">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path class="triangle" d="m7 4 12 8-12 8z"/>
+                <path class="pause" d="M6 5h3v14H6zM15 5h3v14h-3z"/>
+              </svg>
+            </button>
+            <input type="range" class="seek" aria-label="Animation position" min="0" max="15" step="0.1" value="0" aria-valuetext="0 of 15 seconds">
+            <span class="time" aria-hidden="true">0:00 / 0:15</span>
+            <button type="button" class="replay" aria-label="Replay animation" title="Replay">
+              <svg class="icon" aria-hidden="true"><use href="#reset"/></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="principles" id="how-it-works" aria-labelledby="principles-title">
+        <h2 class="sr-only" id="principles-title">How Surety works</h2>
+        <div class="wrap steps">
+          <div>
+            <svg class="diagram" aria-hidden="true" viewBox="0 0 40 40">
+              <path class="wash" d="M10 4h14l8 8v22a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/>
+              <path d="M32 17v-5l-8-8H10a2 2 0 0 0-2 2v28a2 2 0 0 0 2 2h12M23 4v7a2 2 0 0 0 2 2h7M14 15h4m-4 6h9m-9 6h4"/>
+              <path class="accent" d="m22 32 1-5 9-9a2.8 2.8 0 0 1 4 4l-9 9z"/>
+            </svg>
+            <h3>Pin your rules</h3>
+            <p>Save a fingerprint of the rules you approve. If an agent changes them, validation fails.</p>
+          </div>
+          <div>
+            <svg class="diagram" aria-hidden="true" viewBox="0 0 40 40">
+              <path class="wash" d="m20 3 15 8.5v17L20 37 5 28.5v-17z"/>
+              <path d="m20 3 15 8.5v17L20 37 5 28.5v-17zM5 11.5 20 20l15-8.5M20 20v17"/>
+              <path class="accent" d="m20 3 15 8.5L20 20 5 11.5z"/>
+              <path d="m12.5 16 15-8.5"/>
+            </svg>
+            <h3>Prove the logic</h3>
+            <p>Lean verifies that the logic follows your rules for every input. Surety spot-checks the compiled code.</p>
+          </div>
+          <div>
+            <svg class="diagram" aria-hidden="true" viewBox="0 0 40 40">
+              <rect class="wash" x="3.5" y="6" width="33" height="26" rx="3"/>
+              <path d="M18 32H6.5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h27a3 3 0 0 1 3 3v9M4 14h32M9 10h.5m4 0h.5"/>
+              <circle class="accent" cx="29" cy="27" r="9"/>
+              <path d="m25.5 27 2.5 2.5 4.5-5"/>
+            </svg>
+            <h3>Test the interface</h3>
+            <p>Surety simulates clicks and typing, then checks what the page displays and which functions it calls.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="setup" id="get-started" aria-labelledby="setup-title">
+        <div class="wrap split">
+          <div class="intro">
+            <p class="eyebrow">Get started</p>
+            <h2 id="setup-title">Your first check.</h2>
+            <p>Start with logic, screens, or both. The CLI includes Bun. If you choose logic checks, <code>surety init</code> can install Lean for you.</p>
+            <p>Use macOS with <code>sandbox-exec</code> or Linux with glibc, <code>/usr/bin/bwrap</code> and unprivileged user namespaces enabled.</p>
+          </div>
+          <div class="guide">
+            <details open>
+              <summary>Install the CLI</summary>
+              <p>The <a href="https://github.com/SundaeSwap-finance/surety/blob/main/docs/install.sh" target="_blank" rel="noopener">installer</a> checks the <a href="https://github.com/SundaeSwap-finance/surety/releases/latest" target="_blank" rel="noopener">latest release</a> for ARM64 or x64 against its SHA‑256 checksum.</p>
+              <pre><code><span>curl -fsSL https://sundaeswap-finance.github.io<wbr>/surety/<wbr><span>install.sh | sh</span></span></code></pre>
+              <p>Make sure <code>~/.local/bin</code> is on your <code>PATH</code>, then run <code>surety init</code> in your project.</p>
+            </details>
+            <details>
+              <summary>Define and pin your rules</summary>
+              <p>Write your Lean specifications and TypeScript screen contracts in <code>h.specs</code>. Review them with <code>h.surety.toml</code>, then save their fingerprint. <button class="view-contracts" type="button" aria-haspopup="dialog" commandfor="contracts" command="show-modal">See an example</button></p>
+              <pre><code><span>surety pin</span></code></pre>
+              <p>Keep the fingerprint as <code>SURETY_PIN</code> outside the agent’s workspace.</p>
+            </details>
+            <details>
+              <summary>Check the agent’s work</summary>
+              <p>Ask your agent to implement the contracts and run <code>surety check</code> for feedback. To accept the result, use a trusted verifier in an independent checkout with your saved fingerprint.</p>
+              <pre><code><span>surety validate <span>--expect</span> "$SURETY_PIN"</span></code></pre>
+              <p>For untrusted submissions, use a disposable VM without secrets or host mounts. Screen tests sample interactions in a simulated browser. Review the site in a real browser before shipping.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap bar">
+        <a class="brand" href="#top"><img src="surety.png" width="40" height="40" alt="">Surety</a>
+        <a href="https://github.com/SundaeSwap-finance/surety/blob/main/docs/reference.md" target="_blank" rel="noopener">
+          GitHub reference <svg class="icon" aria-hidden="true"><use href="#external"/></svg>
+        </a>
+        <a href="#top">Back to top <svg class="icon up" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </footer>
+    <dialog id="contracts" aria-labelledby="contracts-title" closedby="any">
+      <div class="dialog-bar">
+        <h2 id="contracts-title">Counter example</h2>
+        <form method="dialog">
+          <button type="submit" aria-label="Close example" autofocus>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg>
+          </button>
+        </form>
+      </div>
+      <section>
+        <h3>Which page uses the result?</h3>
+        <p>Both counters show 1 after the first click. In a recorded test, Surety substituted 2. Select a counter to see how its code handled that change.</p>
+        <div class="comparison">
+          <fieldset class="switch">
+            <legend class="sr-only">Select a counter to inspect its code and checks</legend>
+            <div class="switch-head" aria-hidden="true">
+              <span>Inspect code</span><span>Normal</span><span>Test</span><span>Verdict</span>
+            </div>
+            <label>
+              <span><input type="radio" name="counter" value="uses">Counter A</span>
+              <span><span class="sr-only">Normally shows </span>1</span>
+              <span><span class="sr-only">In the test shows </span>2</span>
+              <span class="pass"><svg class="icon" aria-hidden="true"><use href="#tick"/></svg>Pass</span>
+            </label>
+            <label>
+              <span><input type="radio" name="counter" value="ignores" checked>Counter B</span>
+              <span><span class="sr-only">Normally shows </span>1</span>
+              <span><span class="sr-only">In the test shows </span>1</span>
+              <span class="fail"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>Fail</span>
+            </label>
+          </fieldset>
+          <div class="terminal" aria-live="polite" aria-atomic="true">
+            <div class="source">
+              <div class="file-label"><span>TS</span> site/main.ts</div>
+              <pre><code><span class="key">const</span> next = <span class="call">counter.<span class="fn">counter_next</span>({ count });</span>
+output.textContent = <span class="call"><span class="fn">String</span>(<span class="uses">next</span><span class="ignores">count + 1n</span>);</span></code></pre>
+            </div>
+            <div class="report">
+              <div class="command"><code><span>$</span> surety check</code><small>Recorded run</small></div>
+              <dl>
+                <div><dt>Lean proof</dt><dd>All inputs</dd></div>
+                <div><dt>WASM comparisons</dt><dd>10,000 inputs</dd></div>
+                <div class="uses"><dt>Screen tests</dt><dd>1,000 sessions</dd></div>
+                <div class="ignores"><dt>Screen tests</dt><dd>Expected 2, received 1</dd></div>
+              </dl>
+              <p class="verdict uses">
+                <svg class="icon" aria-hidden="true"><use href="#tick"/></svg>
+                All 7 checks passed
+              </p>
+              <p class="verdict ignores">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                Screen check failed
+              </p>
+            </div>
+          </div>
+        </div>
+        <p><a class="project" href="https://github.com/SundaeSwap-finance/surety/tree/main/examples/counter" target="_blank" rel="noopener">Run the example locally <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a></p>
+      </section>
+      <section>
+        <h3>Should the counter stop or wrap?</h3>
+        <p>You make that decision in the spec. Here, adding 1 to the largest 64-bit unsigned integer wraps the count to 0.</p>
+        <div class="snippet">
+          <h4>h.specs/logic/Counter.lean</h4>
+          <pre><code><span class="key">structure</span> Counter.Spec <span class="key">where</span>
+  next : (count : UInt64) → UInt64
+  next_adds_one : ∀ count, next count = count + 1</code></pre>
+        </div>
+      </section>
+      <section>
+        <h3>The screen uses the result</h3>
+        <p>Start at 0. Keep Increase enabled. On each click, call the function once, display its result and log nothing.</p>
+        <div class="snippet">
+          <h4>h.specs/screens/counter.ts</h4>
+          <pre><code><span class="key">import</span> { button, defineScreen, text } <span class="key">from</span> "../../generated/screen-protocol";
+
+<span class="key">export const</span> contract = <span class="fn">defineScreen</span>({
+  elements: { count: text(), increase: button() },
+  onOpen: { count: "0" },
+  always: { "Increase stays enabled": { increase: { enabled: true } } },
+  intents: {
+    "Clicking Increase shows the next count": {
+      when: { click: "increase" },
+      expect: ({ before, engine }) =&gt; {
+        <span class="key">const</span> next = engine.<span class="fn">counter_next</span>({ count: BigInt(before.count) });
+        <span class="key">return</span> { screen: { count: String(next) }, logs: [] };
+      },
+    },
+  },
+});</code></pre>
+        </div>
+      </section>
+    </dialog>
+  </body>
+</html>
