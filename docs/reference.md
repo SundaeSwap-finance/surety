@@ -108,15 +108,25 @@ bun run self-check --expect "$SURETY_GATE_PIN"
 
 For independent review, run `surety validate --expect "$SURETY_GATE_PIN"` with a previously trusted binary before building the candidate.
 
-## Binary releases
+## Publishing
 
-Run `bun run build:release` in the reviewed checkout. It proves Gate, cross-compiles the CLI for macOS and glibc Linux on ARM64 and x64, and puts the compressed executables, [installer](install.sh) and SHA-256 checksums in `dist/release`.
+The [Publish workflow](../.github/workflows/publish.yml) deploys the site and releases the CLI independently.
 
-To prepare a draft, set `TAG` to the pushed release tag for this checkout.
+### GitHub Pages
+
+In [Settings → Pages](https://github.com/SundaeSwap-finance/surety/settings/pages), select **GitHub Actions** as the publishing source. A push to `main` that changes `docs/` or the workflow deploys the contents of `docs/`, including [install.sh](install.sh). To redeploy without a new commit, run **Publish** from the Actions tab on `main`.
+
+### Binary releases
+
+From the reviewed commit, push a tag in the form `vMAJOR.MINOR.PATCH`, such as `v1.2.3`.
 
 ```sh
-gh release create "$TAG" --verify-tag --draft --generate-notes \
-  dist/release/install.sh dist/release/SHA256SUMS dist/release/surety-*.gz
+git tag v1.2.3
+git push origin v1.2.3
 ```
 
-The [install command](../README.md#install) uses the script served from the GitHub Pages `/docs` folder and downloads assets from the latest published release. Keep the asset names unchanged. For a specific version, run `SURETY_VERSION="$TAG" sh install.sh` with a downloaded copy of the script.
+The workflow builds and tests the tagged CLI on macOS. A separate job verifies the checksums and confirms the tag still points to the built commit. It then publishes a GitHub Release with the four archives, `install.sh` and `SHA256SUMS`.
+
+To build locally, run `bun run build:release`. It proves Gate and packages the CLI for macOS and glibc Linux on ARM64 and x64. The release files land in `dist/release`.
+
+The [install command](../README.md#install) fetches the script from GitHub Pages and downloads the matching binary from the latest release. Keep the asset names unchanged. For a specific version, run `SURETY_VERSION=v1.2.3 sh install.sh` with a downloaded copy of the script.
